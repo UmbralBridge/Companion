@@ -4,13 +4,8 @@ using HASS.Agent.Companion.Runtime;
 namespace HASS.Agent.Companion.Security;
 
 /// <summary>
-/// Checks that a downloaded file is the installer of the release it was downloaded for, after
-/// <see cref="InstallerSignature"/> has found the publisher's signature on it. The signature
-/// says who made the file, not which file it is: every installer the publisher ever signed
-/// carries it, and so do the uninstaller and the libraries. Someone with access to the GitHub
-/// releases could put an old installer under a new tag, and the PCs would install it without
-/// a word, as SYSTEM: back to a version whose faults are known. The file says what it is in
-/// its version information, which the signature covers.
+/// Confirm the signed file is the installer of this release, even if the maintainer
+/// accidentally approved a different executable under the expected asset name.
 /// </summary>
 internal static class InstallerIdentity
 {

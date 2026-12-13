@@ -1,0 +1,39 @@
+# Windows release signing
+
+Run the following PowerShell commands from a reviewed checkout of the Windows fork. The commands use .NET 10. Keep a trusted copy of the signer and the public key separate from future downloads. Never sign with a tool supplied by an unreviewed release.
+
+## Initial trust
+
+Choose a private directory outside any repository or cloud sync folder, preferably on encrypted removable storage. Adjust the drive and directory below. Use a strong unique passphrase. The tool reads it twice without echo and stores an encrypted PKCS#8 key (AES-256-CBC, PBKDF2-HMAC-SHA256 with 600,000 iterations). Only the public SPKI goes into the checkout.
+
+```powershell
+dotnet build tools/ForkSigner -c Release
+$tool = "tools/ForkSigner/bin/Release/net10.0/ForkSigner.dll"
+$key = "E:\Signing\hass-agent.p8"
+dotnet $tool init $key
+dotnet $tool check-key
+```
+
+Back up the encrypted key and keep the passphrase separately. Record the public key fingerprint independently. Commit only `src/HASS.Agent.NET10/Security/ForkPublicKey.txt` from initialization. An empty public key blocks both release builds in CI and automatic installation. Earlier installations without this key need an initial trusted installation.
+
+## Publish
+
+1. Review code, dependencies and workflow changes. Protect the release tags and require MFA. Set the project version, commit and create a matching tag such as `v10.15.0-beta.1` on the fork branch. Use a fresh tag for each build. Keep main unchanged.
+2. The tag workflow tests and builds the installer and archive. It signs both with Sigstore using GitHub OIDC and prepares a draft. Download the two files and both matching `.sigstore.json` bundles from that draft into a clean directory. Independently check the workflow run and exact commit before approving it.
+3. Install a trusted [Cosign binary](https://docs.sigstore.dev/cosign/system_config/installation/) outside the checkout. Adjust the paths below. The signer verifies each bundle against the exact repository, tag, workflow and issuer. Review the two hashes and the tag before typing the tag and unlocking the key locally.
+
+```powershell
+$tag = "v10.15.0-beta.1"
+$assets = "C:\ReleaseReview\10.15.0-beta.1"
+$cosign = "C:\Tools\cosign.exe"
+dotnet $tool sign $key $tag $assets $cosign
+dotnet $tool verify $tag $assets
+```
+
+4. If both commands succeeded, upload only `release-manifest.json` and `release-manifest.sig` alongside the four existing draft files. Download the draft into a fresh directory and repeat verification there. Publish only after that passes. Never upload the private key. The upstream Certum upload script is outside this fork's release process.
+
+## Installation and recovery
+
+The client verifies the signature over the exact manifest bytes with the embedded public key. It checks the repository, tag, newer version, expiry, installer name, size, SHA-256 and embedded product identity. The standalone verifier also checks the archive. The client does not run Cosign. The maintainer checks Sigstore before signing. Private mode remains notification-only. This process does not provide an Authenticode publisher identity or SmartScreen reputation.
+
+Manifests expire after 365 days. Publish a fresh signed release before expiry to keep upgrades available. Use a reliable system clock. For planned rotation, ship a transition build containing the next public key and approve it with the old key from a separate trusted signer checkout. Clients that miss the transition require a trusted manual upgrade. If the key is lost or compromised, stop publishing, disable automatic installation and distribute a replacement build and fingerprint through an independently trusted channel. There is no automatic revocation service.

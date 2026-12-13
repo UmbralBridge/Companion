@@ -100,8 +100,9 @@ internal static class AppUpdateService
                 return AppUpdateState.Failed(installedVersion, NoRelease);
             }
 
-            var asset = SelectReleaseAsset(release.Assets?
-                .Where(item => MatchesAsset(item.DownloadUrl, release.TagName, item.Name)).ToArray());
+            var installer = ForkRelease.InstallerName(release.TagName);
+            var asset = release.Assets?.FirstOrDefault(item => item.Name == installer
+                && MatchesAsset(item.DownloadUrl, release.TagName, item.Name));
             return new AppUpdateState(
                 AppIdentity.DisplayName,
                 installedVersion,
@@ -237,26 +238,43 @@ internal static class AppUpdateService
         using var http = new HttpClient((proxy ?? UpdateProxy.Windows).CreateHandler());
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"{AppIdentity.ExecutableName}/{update.InstalledVersion}");
 
+        if (!IsNewerVersion(update.LatestVersion, update.InstalledVersion)
+            || update.AssetName != ForkRelease.InstallerName(update.LatestVersion))
+            throw new InvalidOperationException("Only a newer fork installer can be installed.");
+
+        using var reader = new StreamReader(typeof(AppUpdateService).Assembly.GetManifestResourceStream("ForkPublicKey")
+            ?? throw new InvalidOperationException("Missing fork trust anchor."));
+        var publicKey = reader.ReadToEnd().Trim();
+        if (publicKey.Length == 0) throw new InvalidOperationException("No fork signing key in this build.");
+        var prefix = $"{ReleasesPage}/download/{update.LatestVersion}/";
+        http.MaxResponseContentBufferSize = 16384;
+        var manifest = await http.GetByteArrayAsync(prefix + ForkRelease.Manifest, cancellationToken);
+        var signature = await http.GetByteArrayAsync(prefix + ForkRelease.Signature, cancellationToken);
+        var release = ForkRelease.Verify(manifest, signature, publicKey, AppIdentity.GitHubRepository,
+            update.LatestVersion, update.AssetName, DateTimeOffset.UtcNow);
+
         Directory.CreateDirectory(targetDirectory);
-        var targetPath = Path.Combine(targetDirectory, SanitizeFileName(update.AssetName));
-
-        await using (var source = await http.GetStreamAsync(update.DownloadUrl, cancellationToken))
-        await using (var destination = File.Create(targetPath))
+        var targetPath = Path.Combine(targetDirectory, release.Installer);
+        var temporary = Path.Combine(targetDirectory, Path.GetRandomFileName());
+        try
         {
-            await source.CopyToAsync(destination, cancellationToken);
+            await using (var source = await http.GetStreamAsync(update.DownloadUrl, cancellationToken))
+            await using (var destination = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                await release.CopyVerifiedAsync(source, destination, cancellationToken);
+            }
+            if (!InstallerIdentity.IsTheRelease(temporary, update.LatestVersion, out var reason))
+                throw new InvalidOperationException($"The downloaded installer was not run: {reason}.");
+            // Preserve any existing file in the user's Downloads folder.
+            if (File.Exists(targetPath))
+                targetPath = Path.Combine(targetDirectory, $"{Path.GetFileNameWithoutExtension(release.Installer)}-{Guid.NewGuid():N}.exe");
+            File.Move(temporary, targetPath);
+            return targetPath;
         }
-
-        // Every way an update is installed (the About page, the tray app or the service on a
-        // request from Home Assistant) goes through here, so nothing starts an installer that
-        // is not signed by the publisher.
-        if (!InstallerSignature.IsTrusted(targetPath, out var reason)
-            || !InstallerIdentity.IsTheRelease(targetPath, update.LatestVersion, out reason))
+        finally
         {
-            TryDelete(targetPath);
-            throw new InvalidOperationException($"The downloaded installer was not run: {reason}.");
+            TryDelete(temporary);
         }
-
-        return targetPath;
     }
 
     private static void TryDelete(string path)

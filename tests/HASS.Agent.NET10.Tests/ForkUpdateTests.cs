@@ -41,7 +41,7 @@ public class ForkUpdateTests
         using var github = new GitHub("""
             {"tag_name":"v10.15.0","html_url":"https://example.com","assets":[
               {"name":"HASS.Agent.NET10.msi","browser_download_url":"https://github.com/v1k70rk4/HASS.Agent.NET10/releases/download/v10.15.0/HASS.Agent.NET10.msi"},
-              {"name":"HASS.Agent.NET10.exe","browser_download_url":"https://github.com/genio720/HASS.Agent.NET10/releases/download/v10.15.0/HASS.Agent.NET10.exe"}
+              {"name":"HASS.Agent.NET10-Setup-10.15.0.exe","browser_download_url":"https://github.com/genio720/HASS.Agent.NET10/releases/download/v10.15.0/HASS.Agent.NET10-Setup-10.15.0.exe"}
             ]}
             """);
         using var client = new HttpClient(github);
@@ -49,7 +49,7 @@ public class ForkUpdateTests
         Assert.Equal(Api + "/latest", Assert.Single(github.Requests));
         Assert.True(result.UpdateAvailable);
         Assert.Equal(Page + "/tag/v10.15.0", result.ReleaseUrl);
-        Assert.Equal(Page + "/download/v10.15.0/HASS.Agent.NET10.exe", result.DownloadUrl);
+        Assert.Equal(Page + "/download/v10.15.0/HASS.Agent.NET10-Setup-10.15.0.exe", result.DownloadUrl);
     }
 
     [Fact]

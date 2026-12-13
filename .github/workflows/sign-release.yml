@@ -31,6 +31,8 @@ permissions: {}
 
 jobs:
   sign:
+    # The fork signs the actual CI output before creating the draft instead.
+    if: github.repository == 'v1k70rk4/HASS.Agent.NET10'
     name: Sigstore signatures
     runs-on: windows-latest
     permissions:

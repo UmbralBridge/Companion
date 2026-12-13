@@ -1,4 +1,4 @@
-name: V1k70rk4 HASS.Agent .NET10
+name: HASS.Agent .NET10 fork
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
     paths:
       - "src/HASS.Agent.NET10/**"
       - "tests/**"
+      - "tools/ForkSigner/**"
       - "global.json"
       - "installer/**"
       - "NuGet.config"
@@ -16,14 +17,13 @@ on:
     paths:
       - "src/HASS.Agent.NET10/**"
       - "tests/**"
+      - "tools/ForkSigner/**"
       - "global.json"
       - "installer/**"
       - "NuGet.config"
       - ".github/workflows/hass-agent-net10.yml"
       - "README.md"
-  # No "release: published" trigger, on purpose. The signed upload publishes the draft
-  # release, and a run started by that event rebuilt the assets and uploaded them over the
-  # signed ones a few minutes later: 10.7.3 and 10.8.0 were public unsigned that way.
+  # Release publication must never trigger a rebuild of approved assets.
   workflow_dispatch:
 
 # Read-only by default; only the release job, which creates the draft release, may write.
@@ -70,18 +70,9 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # The installer signature tests need a real signed installer, too big for the
-      # repository: the one of the latest published release is the reference.
-      - name: Get the signed installer of the latest release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $folder = Join-Path $env:RUNNER_TEMP 'signed'
-          gh release download -R $env:GITHUB_REPOSITORY -p 'HASS.Agent.NET10-Setup-*.exe' -D $folder
-          if ($LASTEXITCODE -ne 0) { throw "Could not download the latest release's installer." }
-          $installer = Get-ChildItem $folder -Filter '*.exe' | Select-Object -First 1
-          "Signed installer: $($installer.Name)"
-          "HASS_AGENT_SIGNED_INSTALLER=$($installer.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build offline signing tool
+        run: dotnet build tools/ForkSigner -c Release
+
       - name: Run the tests
         run: dotnet test --project tests/HASS.Agent.NET10.Tests -c Release
 
@@ -120,6 +111,12 @@ jobs:
 
       - name: Read app version
         run: |
+          if ($env:GITHUB_REF -like 'refs/tags/*') {
+            dotnet build tools/ForkSigner -c Release
+            if ($LASTEXITCODE -ne 0) { throw "Could not build the key checker." }
+            dotnet tools/ForkSigner/bin/Release/net10.0/ForkSigner.dll check-key
+            if ($LASTEXITCODE -ne 0) { throw "Configure the fork signing public key before tagging." }
+          }
           [xml]$project = Get-Content $env:PROJECT
           $version = ($project.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
           if ([string]::IsNullOrWhiteSpace($version)) {
@@ -204,9 +201,10 @@ jobs:
     # Only the push of a tag makes a release, and only this job may write to the repository.
     # It builds nothing and restores nothing: it takes the files the build job made.
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    if: github.repository == 'genio720/HASS.Agent.NET10' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
     permissions:
+      id-token: write   # issue short-lived Sigstore certificates for this tag
       contents: write   # create the draft release and upload its assets
 
     steps:
@@ -237,16 +235,32 @@ jobs:
           # "release not found" is the usual case; it must not end the step as a failure.
           $global:LASTEXITCODE = 0
 
+      - name: Install Cosign
+        if: steps.state.outputs.published != 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign the CI artifacts before drafting the release
+        if: steps.state.outputs.published != 'true'
+        shell: pwsh
+        run: |
+          $identity = "https://github.com/$env:GITHUB_REPOSITORY/.github/workflows/hass-agent-net10.yml@$env:GITHUB_REF"
+          foreach ($file in Get-ChildItem release -File | Where-Object { $_.Extension -in '.exe', '.zip' }) {
+            $bundle = "$($file.FullName).sigstore.json"
+            cosign sign-blob --yes --bundle $bundle $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed." }
+            cosign verify-blob --bundle $bundle --certificate-identity $identity --certificate-oidc-issuer https://token.actions.githubusercontent.com $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Invalid build signature." }
+          }
+
       - name: Upload release assets
         if: steps.state.outputs.published != 'true'
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           body_path: release/RELEASE_NOTES.md
           prerelease: ${{ contains(github.ref_name, '-') }}
-          # A draft until the signed assets replace these: build-exe.ps1 -Tag -Upload
-          # publishes it. Nothing unsigned is ever public, and Home Assistant does not
-          # offer the release before it is signed.
+          # The offline maintainer must approve the manifest before publication.
           draft: true
           files: |
             release/*.exe
             release/*.zip
+            release/*.sigstore.json

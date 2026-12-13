@@ -28,7 +28,7 @@ The .NET10 line starts at **version 10.0.0**. The classic client is a separate p
 
 > [Windows fork releases](https://github.com/genio720/HASS.Agent.NET10/releases) · [Integration fork releases](https://github.com/genio720/HASS.Agent.NET10-Integration/releases)
 >
-> The tray and service check this fork on their configured channel. Private mode checks stable releases at startup, every 12 hours and on request. It sends no Home Assistant token or PC state to GitHub. A release notice does not establish installer trust. The original Authenticode publisher check remains in effect, so independent fork builds cannot currently be installed automatically.
+> The tray and service check this fork on their configured channel. Private mode checks stable releases at startup, every 12 hours and on request. It sends no Home Assistant token or PC state to GitHub. A release notice does not establish installer trust. Installation requires a fork manifest signed with the private key corresponding to the public key embedded at build time.
 
 ---
 
@@ -128,33 +128,9 @@ The full documentation is the website, **[hass-agent.com](https://hass-agent.com
 
 ## Code Signing
 
-Starting with 10.6.8, the release assets (`HASS.Agent.NET10-Setup-<version>.exe`, its uninstaller, and `HASS.Agent.NET10.exe` in the zip) are signed with a Certum *Open Source* code signing certificate:
+The Windows fork uses an ECDSA P-256 signature over a release manifest, with SHA-256 digests for the installer and archive. The signer checks both GitHub Actions Sigstore bundles before asking for the private key passphrase. The updater authenticates the manifest using its embedded public key, then verifies the installer bytes and version. Builds without a configured public key can check releases but cannot install them automatically.
 
-| | |
-|---|---|
-| Issued to | `Open Source Developer Viktor Révész` |
-| Issued by | `Certum Code Signing 2021 CA` |
-| SHA-1 thumbprint | `0C09522639318AF1069507568599DFC5B7F86EE4` |
-| Timestamp | `time.certum.pl` (the signature stays valid after the certificate expires) |
-
-To check a download, open its **Properties → Digital Signatures** tab, or from the Windows SDK:
-
-```powershell
-signtool verify /pa /v HASS.Agent.NET10-Setup-10.6.8.exe
-```
-
-Signing happens on the maintainer's machine through SimplySign, unlocked with a one-time code from the SimplySign app; the private key lives in Certum's cloud HSM and is never exported. The GitHub Actions build itself is unsigned — the signed files replace its assets on the release. A certificate this new has no SmartScreen reputation yet, so Windows may still show a *"Windows protected your PC"* prompt for a while; the publisher name on that prompt is what confirms the file is genuine.
-
-From 10.9.0 on, every release also carries a [Sigstore](https://www.sigstore.dev/) signature per asset (`<asset>.sigstore.json`). A workflow of this repository makes it once the release is out: it checks that the file carries the Certum signature above, then signs it with the workflow's GitHub identity, without any key to keep. It shows that the file is the one this repository published, and it can be checked on any system with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/):
-
-```bash
-cosign verify-blob HASS.Agent.NET10-Setup-<version>.exe \
-  --bundle HASS.Agent.NET10-Setup-<version>.exe.sigstore.json \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/v1k70rk4/HASS\.Agent\.NET10/\.github/workflows/sign-release\.yml@refs/(tags/v<version>|heads/main)$'
-```
-
-The last line names the workflow and where it ran: on the release's own tag, or on `main` when it was started by hand for that tag. It runs nowhere else.
+See [Fork release signing](FORK_SIGNING.md) for initial trust, publishing, verification and key recovery. These signatures are independent of Windows Authenticode. Windows can still display an unknown publisher warning.
 
 ## Privacy Policy
 

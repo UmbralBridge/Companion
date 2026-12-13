@@ -1,0 +1,72 @@
+using HASS.Agent.Companion.Localization;
+
+namespace HASS.Agent.Companion.PrivateAccess;
+
+internal sealed class PrivateForm : Form
+{
+    private readonly TextBox _server = new() { Text = "https://", Dock = DockStyle.Top };
+    private readonly TextBox _token = new() { UseSystemPasswordChar = true, Dock = DockStyle.Top };
+    private readonly TextBox _code = new() { UseSystemPasswordChar = true, Dock = DockStyle.Top };
+    private readonly Button _connect = new() { Text = Strings.Get("Private.Connect"), AutoSize = true };
+    private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(430, 0), Text = Strings.Get("Private.Hint") };
+    private CancellationTokenSource? _stop;
+
+    public PrivateForm()
+    {
+        Text = Strings.Get("Private.Title");
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        MaximizeBox = false;
+        var fields = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(16) };
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 450));
+        foreach (var (name, field) in new[] { ("Server", _server), ("Token", _token), ("Code", _code) })
+        {
+            fields.Controls.Add(new Label { Text = Strings.Get("Private." + name), AutoSize = true });
+            fields.Controls.Add(field);
+        }
+        fields.Controls.Add(_connect);
+        fields.Controls.Add(_status);
+        Controls.Add(fields);
+        _connect.Click += Connect;
+        FormClosing += (_, _) => _stop?.Cancel();
+    }
+
+    private async void Connect(object? sender, EventArgs args)
+    {
+        if (_stop is not null)
+        {
+            _stop.Cancel();
+            return;
+        }
+        using var stop = new CancellationTokenSource();
+        _stop = stop;
+        _server.Enabled = _token.Enabled = _code.Enabled = false;
+        _connect.Text = Strings.Get("Private.Stop");
+        _status.Text = Strings.Get("Private.Wait");
+        try
+        {
+            using var client = new PrivateClient();
+            var connection = client.RunAsync(_server.Text.Trim(), _token.Text.Trim(), _code.Text.Trim(),
+                () => _status.Text = Strings.Get("Private.Sharing"), stop.Token);
+            _token.Clear();
+            _code.Clear();
+            await connection;
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed)
+            {
+                _status.Text = Strings.Get(stop.IsCancellationRequested ? "Private.Hint" : "Private.Error");
+            }
+        }
+        finally
+        {
+            _stop = null;
+            if (!IsDisposed)
+            {
+                _server.Enabled = _token.Enabled = _code.Enabled = true;
+                _connect.Text = Strings.Get("Private.Connect");
+            }
+        }
+    }
+}

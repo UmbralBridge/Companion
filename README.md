@@ -93,6 +93,7 @@ During upgrades the installer stops the running tray app, stops the system servi
 
 | | What it does | Details |
 |---|---|---|
+| **Private access (preview)** | Start with `--private` for a separate connection with per-user sharing. | [Private access](docs/features/private-access.md) |
 | <a id="notifications"></a>**Notifications** | Home Assistant notifications as Windows notifications or in the app's own always-visible window, with pictures, buttons and text fields; what is pressed and typed comes back to Home Assistant as an event. | [Notifications](docs/features/notifications.md) |
 | <a id="media-player"></a>**Media player** | The active Windows media session as a `media_player`: title, play / pause, skip, seek, volume, cover art, TTS and announcements; its own page in the app. | [Media Player](docs/features/media-player.md) |
 | <a id="sendspin"></a>**Sendspin player** | The PC as a player of Music Assistant, in sync with the other players of its group; off until turned on, on the Media player page. | [Sendspin player](docs/features/media-player.md#sendspin-player-music-assistant) |

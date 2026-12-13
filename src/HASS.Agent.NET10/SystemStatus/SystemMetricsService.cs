@@ -599,7 +599,7 @@ internal sealed class SystemMetricsService : IDisposable
     /// <summary>Megabytes as gigabytes with one decimal, for the _gb attributes next to the _mb ones.</summary>
     internal static double? MbToGb(long? mb) => mb is null ? null : Math.Round(mb.Value / 1024d, 1);
 
-    private static (string Title, string ProcessName) ReadActiveWindow()
+    internal static (string Title, string ProcessName) ReadActiveWindow()
     {
         var handle = GetForegroundWindow();
         if (handle == IntPtr.Zero)
@@ -1117,20 +1117,30 @@ internal sealed class SystemMetricsService : IDisposable
     // (WTSSessionInfoEx). The input desktop was read before: Windows 11 shows the lock
     // screen on the user's own desktop, so it read as locked only for a moment while the
     // lock screen came up and the sensor fell back to unlocked within seconds.
-    private static bool? ReadSessionLocked()
+    private static bool? ReadSessionLocked() => ReadSessionLocked(false);
+
+    internal static bool? ReadSessionLocked(bool strict)
     {
         using var current = Process.GetCurrentProcess();
         var sessionId = (uint)current.SessionId;
         if (!WTSQuerySessionInformation(IntPtr.Zero, sessionId, WtsInfoClass.SessionInfoEx, out var buffer, out var bytesReturned))
         {
-            return IsLogonUiRunning(sessionId);
+            return strict ? null : IsLogonUiRunning(sessionId);
         }
 
         try
         {
             if (bytesReturned < WtsInfoExFlagsOffset + sizeof(int) || Marshal.ReadInt32(buffer) != 1)
             {
-                return IsLogonUiRunning(sessionId);
+                return strict ? null : IsLogonUiRunning(sessionId);
+            }
+
+            if (strict)
+            {
+                // SessionState immediately precedes SessionFlags. Only WTSActive can share.
+                return Marshal.ReadInt32(buffer, WtsInfoExFlagsOffset - sizeof(int)) == 0
+                    ? SessionLockedFromFlags(Marshal.ReadInt32(buffer, WtsInfoExFlagsOffset))
+                    : null;
             }
 
             return SessionLockedFromFlags(Marshal.ReadInt32(buffer, WtsInfoExFlagsOffset)) ?? IsLogonUiRunning(sessionId);

@@ -132,6 +132,16 @@
     ]
   },
   "strings": {
+    "Private.Title": "Private access",
+    "Private.Server": "Home Assistant URL (https://)",
+    "Private.Token": "Access token of a dedicated non-admin account",
+    "Private.Code": "Pairing code from your own card (first connection only)",
+    "Private.Connect": "Connect",
+    "Private.Stop": "Disconnect",
+    "Private.Sharing": "Sharing window and media titles while unlocked. Lock and play/pause are available to the owner and approved users.",
+    "Private.Error": "Connection failed. Check the server, token and pairing. Leave the code blank after pairing.",
+    "Private.Wait": "Connecting…",
+    "Private.Hint": "Only enter a code you generated yourself. The owner can see titles and grant access to others.",
     "Nav.General": "Allgemein",
     "Nav.Mqtt": "MQTT",
     "Nav.Capabilities": "Funktionen",

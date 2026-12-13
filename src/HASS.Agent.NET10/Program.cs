@@ -165,6 +165,15 @@ internal static class Program
             return;
         }
 
+        if (args.Contains("--private", StringComparer.OrdinalIgnoreCase))
+        {
+            if (!kiosk)
+            {
+                Application.Run(new PrivateAccess.PrivateForm());
+            }
+            return;
+        }
+
         var paths = AppPaths.Create();
         if (kiosk)
         {

@@ -875,7 +875,9 @@ internal sealed class SystemMetricsService : IDisposable
         }
     }
 
-    private static long? ReadIdleTimeSeconds()
+    internal static long IdleSeconds(long now, uint last) => unchecked((uint)now - last) / 1000L;
+
+    internal static long? ReadIdleTimeSeconds()
     {
         var input = new LastInputInfo
         {
@@ -887,8 +889,7 @@ internal sealed class SystemMetricsService : IDisposable
             return null;
         }
 
-        var idleMilliseconds = Environment.TickCount64 - input.Time;
-        return Math.Max(0, idleMilliseconds / 1000);
+        return IdleSeconds(Environment.TickCount64, input.Time);
     }
 
     // The user's session: the console's when someone is signed in at the screen. On a PC used

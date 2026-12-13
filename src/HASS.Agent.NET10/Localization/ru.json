@@ -108,6 +108,9 @@
     ]
   },
   "strings": {
+    "Private.Hold": "Keep PC in use until unchecked",
+    "Private.Music": "Count music as activity",
+    "Private.Idle": "Minutes without input before idle",
     "Private.Title": "Private access",
     "Private.Server": "Home Assistant URL (https://)",
     "Private.Token": "Access token of a dedicated non-admin account",

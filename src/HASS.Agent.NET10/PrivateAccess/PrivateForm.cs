@@ -24,14 +24,21 @@ internal sealed class PrivateForm : Form
             fields.Controls.Add(new Label { Text = Strings.Get("Private." + name), AutoSize = true });
             fields.Controls.Add(field);
         }
+        var hold = new CheckBox { Text = Strings.Get("Private.Hold"), AutoSize = true };
+        var music = new CheckBox { Text = Strings.Get("Private.Music"), AutoSize = true, Checked = true };
+        var minutes = new NumericUpDown { Minimum = 1, Maximum = 240, Value = 5 };
+        fields.Controls.Add(new Label { Text = Strings.Get("Private.Idle"), AutoSize = true });
+        fields.Controls.Add(minutes);
+        fields.Controls.Add(music);
+        fields.Controls.Add(hold);
         fields.Controls.Add(_connect);
         fields.Controls.Add(_status);
         Controls.Add(fields);
-        _connect.Click += Connect;
+        _connect.Click += (_, _) => Connect(() => (hold.Checked, music.Checked, (int)minutes.Value));
         FormClosing += (_, _) => _stop?.Cancel();
     }
 
-    private async void Connect(object? sender, EventArgs args)
+    private async void Connect(Func<(bool Hold, bool Music, int Minutes)> settings)
     {
         if (_stop is not null)
         {
@@ -47,7 +54,7 @@ internal sealed class PrivateForm : Form
         {
             using var client = new PrivateClient();
             var connection = client.RunAsync(_server.Text.Trim(), _token.Text.Trim(), _code.Text.Trim(),
-                () => _status.Text = Strings.Get("Private.Sharing"), stop.Token);
+                online => _status.Text = Strings.Get(online ? "Private.Sharing" : "Private.Wait"), settings, stop.Token);
             _token.Clear();
             _code.Clear();
             await connection;

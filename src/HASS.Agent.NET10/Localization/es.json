@@ -7,6 +7,9 @@
     ]
   },
   "strings": {
+    "Private.Hold": "Mantener el PC en uso hasta desmarcar",
+    "Private.Music": "Contar la música como actividad",
+    "Private.Idle": "Minutos sin interacción para considerar el PC inactivo",
     "Private.Title": "Acceso privado",
     "Private.Server": "URL de Home Assistant (https://)",
     "Private.Token": "Token de una cuenta exclusiva sin permisos de administrador",

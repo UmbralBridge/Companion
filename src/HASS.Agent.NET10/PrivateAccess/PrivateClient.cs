@@ -12,7 +12,7 @@ namespace HASS.Agent.Companion.PrivateAccess;
 /// <summary>A separate connection. No discovery, event bus, MQTT or fallback to public sensors.</summary>
 internal sealed class PrivateClient : IDisposable
 {
-    private readonly ClientWebSocket _socket = new();
+    private ClientWebSocket _socket = new();
     private int _id;
 
     internal static Uri Endpoint(string address)
@@ -44,10 +44,42 @@ internal sealed class PrivateClient : IDisposable
         return Convert.ToHexStringLower(ProtectedData.Unprotect(File.ReadAllBytes(path), entropy, DataProtectionScope.CurrentUser));
     }
 
-    public async Task RunAsync(string address, string token, string code, Action connected, CancellationToken stop)
+    public async Task RunAsync(string address, string token, string code, Action<bool> connected, Func<(bool Hold, bool Music, int Minutes)> settings, CancellationToken stop)
     {
         var endpoint = Endpoint(address);
         var device = DeviceId(endpoint);
+        using var power = new PowerSignals();
+        using var monitor = new MonitorPowerStateService();
+        var activity = new PcActivity();
+        var paired = false;
+        var delay = 2;
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                await ConnectAsync(endpoint, token, device, code, stop);
+                code = string.Empty;
+                await ReportAsync(device, power, monitor, activity, settings, () =>
+                {
+                    paired = true;
+                    delay = 2;
+                    connected(true);
+                }, stop);
+            }
+            catch (Exception ex) when (paired && !stop.IsCancellationRequested &&
+                ex is WebSocketException or OperationCanceledException)
+            {
+                connected(false);
+                _socket.Dispose();
+                _socket = new ClientWebSocket();
+                await Task.Delay(TimeSpan.FromSeconds(delay), stop);
+                delay = Math.Min(delay * 2, 30);
+            }
+        }
+    }
+
+    private async Task ConnectAsync(Uri endpoint, string token, string device, string code, CancellationToken stop)
+    {
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(20));
@@ -60,7 +92,11 @@ internal sealed class PrivateClient : IDisposable
                 await CallAsync(new { id = ++_id, type = "hass_agent/private", op = "pair", device, code }, timeout.Token);
             }
         }
-        token = code = string.Empty;
+    }
+
+    private async Task ReportAsync(string device, PowerSignals power, MonitorPowerStateService monitor,
+        PcActivity activity, Func<(bool Hold, bool Music, int Minutes)> settings, Action connected, CancellationToken stop)
+    {
         GlobalSystemMediaTransportControlsSessionManager? manager = null;
         try { manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); }
         catch (Exception) { /* Media access can be disabled in Windows. */ }
@@ -69,7 +105,9 @@ internal sealed class PrivateClient : IDisposable
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
             timeout.CancelAfter(TimeSpan.FromSeconds(6));
-            var session = manager?.GetCurrentSession();
+            GlobalSystemMediaTransportControlsSession? session = null;
+            try { if (power.State == "awake") session = manager?.GetCurrentSession(); }
+            catch (Exception) { /* The player may have closed. */ }
             var media = string.Empty;
             if (session is not null && Unlocked())
             {
@@ -81,15 +119,23 @@ internal sealed class PrivateClient : IDisposable
                 catch (Exception) when (!timeout.IsCancellationRequested) { /* No title available. */ }
             }
             var window = Unlocked() ? SystemMetricsService.ReadActiveWindow().Title : string.Empty;
-            var unlocked = Unlocked();
+            var options = settings();
+            var state = power.State;
+            var locked = SystemMetricsService.ReadSessionLocked(strict: true);
+            var unlocked = state == "awake" && locked == false;
+            var usage = state == "awake"
+                ? activity.Classify(locked, SystemMetricsService.ReadIdleTimeSeconds(),
+                    PcActivity.Playing(manager, options.Music), Environment.TickCount64, options.Hold, options.Minutes)
+                : "unknown";
             var reply = await CallAsync(new
             {
                 id = ++_id, type = "hass_agent/private", op = "report", device, unlocked,
+                activity = usage, power = state, display = monitor.State,
                 window = unlocked ? window : string.Empty,
                 media = unlocked ? media[..Math.Min(media.Length, 512)] : string.Empty
             }, timeout.Token);
             connected();
-            if (unlocked && !stop.IsCancellationRequested && Unlocked())
+            if (unlocked && power.State == "awake" && !stop.IsCancellationRequested && Unlocked())
             {
                 switch (reply.GetProperty("action").GetString())
                 {
@@ -101,7 +147,7 @@ internal sealed class PrivateClient : IDisposable
                         break;
                 }
             }
-            await Task.Delay(2000, stop);
+            await power.WaitAsync(stop);
         }
     }
 
@@ -131,6 +177,7 @@ internal sealed class PrivateClient : IDisposable
         while (length < buffer.Length)
         {
             var frame = await _socket.ReceiveAsync(buffer.AsMemory(length), stop);
+            if (frame.MessageType == WebSocketMessageType.Close) throw new WebSocketException();
             if (frame.MessageType != WebSocketMessageType.Text)
             {
                 break;

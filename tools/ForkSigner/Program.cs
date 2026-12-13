@@ -17,14 +17,36 @@ static int Run(string[] args)
 {
     const string pin = "src/HASS.Agent.NET10/Security/ForkPublicKey.txt";
     if (!File.Exists(pin)) throw new InvalidOperationException("Run from the repository root.");
-    if (args is ["check-key"])
+    if (args is ["self-test"])
     {
-        using var verifier = ECDsa.Create();
+        ForkRelease.RequireSupport();
+        using var ephemeral = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa87);
+        var passphrase = new char[48];
+        RandomNumberGenerator.Fill(System.Runtime.InteropServices.MemoryMarshal.AsBytes(passphrase.AsSpan()));
+        for (var i = 0; i < passphrase.Length; ++i) passphrase[i] = (char)('!' + passphrase[i] % 90);
+        try
+        {
+            using var restored = ImportSecret(passphrase, ExportSecret(ephemeral, passphrase));
+            using var verifier = ForkRelease.ImportVerifier(ephemeral.ExportMLDsaPublicKey());
+            var data = "ML-DSA-87 release signer self-test"u8.ToArray();
+            var signature = restored.SignData(data);
+            if (!verifier.VerifyData(data, signature)) throw new CryptographicException("Round trip failed.");
+            signature[0] ^= 1;
+            if (verifier.VerifyData(data, signature)) throw new CryptographicException("Invalid signature accepted.");
+            Console.WriteLine("ML-DSA-87 encrypted key round trip and verification passed.");
+        }
+        finally { Array.Clear(passphrase); }
+    }
+    else if (args is ["check-key"] or ["check-key-format"])
+    {
         var bytes = Convert.FromBase64String(File.ReadAllText(pin));
         if (bytes.Length == 0) throw new InvalidOperationException("No public key configured. Run init before tagging a release.");
-        verifier.ImportSubjectPublicKeyInfo(bytes, out var read);
-        if (read != bytes.Length || verifier.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP384.Oid.Value)
-            throw new CryptographicException("Expected a P-384 public key.");
+        // CI can inspect the raw pin even on runners without a native ML-DSA provider.
+        ForkRelease.ValidatePublicKeySize(bytes);
+        if (args[0] == "check-key")
+        {
+            using var verifier = ForkRelease.ImportVerifier(bytes);
+        }
         Console.WriteLine("Public key fingerprint (SHA-384) " + Convert.ToHexString(SHA384.HashData(bytes)));
     }
     else if (args is ["verify", var version, var directory])
@@ -42,7 +64,8 @@ static int Run(string[] args)
     else if (args is ["init", var secret])
     {
         if (File.ReadAllText(pin).Trim().Length != 0) throw new InvalidOperationException("Public key already configured.");
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        ForkRelease.RequireSupport();
+        using var key = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa87);
         var password = Password("New passphrase");
         try
         {
@@ -53,8 +76,7 @@ static int Run(string[] args)
                     throw new InvalidOperationException("Use matching passphrases of at least 16 characters.");
             }
             finally { Array.Clear(repeat); }
-            var encrypted = key.ExportEncryptedPkcs8PrivateKey(password,
-                new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 600000));
+            var encrypted = ExportSecret(key, password);
             using (var output = File.Open(OutsideRepository(secret), FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 output.Write(encrypted);
             File.WriteAllText(pin, Public(key) + Environment.NewLine);
@@ -86,14 +108,17 @@ static int Run(string[] args)
         Console.WriteLine($"{model.Repository} {tag}\n{installer} {model.Sha384}\n{archive} {model.ArchiveSha384}");
         Console.WriteLine("After verifying both Sigstore bundles and reviewing the tag, type the tag to approve signing.");
         if (Console.ReadLine() != tag) return 1;
-        using var key = ECDsa.Create();
+        ForkRelease.RequireSupport();
+        MLDsa signingKey;
         var password = Password("Signing passphrase");
-        try { key.ImportEncryptedPkcs8PrivateKey(password, File.ReadAllBytes(OutsideRepository(path)), out _); }
+        try { signingKey = ImportSecret(password, File.ReadAllBytes(OutsideRepository(path))); }
         finally { Array.Clear(password); }
+        using var key = signingKey;
+        if (key.Algorithm != MLDsaAlgorithm.MLDsa87) throw new CryptographicException("Expected an ML-DSA-87 private key.");
         var pinned = File.ReadAllText(pin).Trim();
         if (Public(key) != pinned) throw new InvalidOperationException("Wrong signing key.");
         var json = JsonSerializer.SerializeToUtf8Bytes(model);
-        var signature = key.SignData(json, HashAlgorithmName.SHA384, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        var signature = key.SignData(json);
         ForkRelease.Verify(json, signature, pinned, ForkRelease.Repo, tag, installer, DateTimeOffset.UtcNow);
         File.WriteAllBytes(Path.Combine(folder, ForkRelease.Manifest), json);
         File.WriteAllBytes(Path.Combine(folder, ForkRelease.Signature), signature);
@@ -101,7 +126,7 @@ static int Run(string[] args)
     }
     else
     {
-        Console.Error.WriteLine("Usage: init <external-key-path> | check-key | verify <tag> <folder> | sign <external-key-path> <tag> <folder> <cosign.exe>");
+        Console.Error.WriteLine("Usage: self-test | init <external-key-path> | check-key | verify <tag> <folder> | sign <external-key-path> <tag> <folder> <cosign.exe>");
         return 1;
     }
     return 0;
@@ -116,7 +141,17 @@ static string OutsideRepository(string path)
 }
 
 static string Digest(Stream input) => Convert.ToHexString(SHA384.HashData(input));
-static string Public(ECDsa key) => Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
+static string Public(MLDsa key) => Convert.ToBase64String(key.ExportMLDsaPublicKey());
+
+// .NET 10 marks only the ML-DSA PKCS#8 serialization APIs used here as experimental.
+#pragma warning disable SYSLIB5006
+static byte[] ExportSecret(MLDsa key, char[] password) =>
+    key.ExportEncryptedPkcs8PrivateKey(password.AsSpan(),
+        new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 600000));
+
+static MLDsa ImportSecret(char[] password, byte[] encrypted) =>
+    MLDsa.ImportEncryptedPkcs8PrivateKey(password.AsSpan(), encrypted);
+#pragma warning restore SYSLIB5006
 
 static char[] Password(string prompt)
 {

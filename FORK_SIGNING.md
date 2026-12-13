@@ -2,14 +2,21 @@
 
 Run the following PowerShell commands from a reviewed checkout of the Windows fork. The commands use .NET 10. Keep a trusted copy of the signer and the public key separate from future downloads. Never sign with a tool supplied by an unreviewed release.
 
+## Compatibility
+
+The manifest uses only [ML-DSA-87 (FIPS 204)](https://csrc.nist.gov/pubs/fips/204/final). The updater fails closed on systems without native ML-DSA support. Run the self-test on the signing host and on target Windows builds before distributing updates. The test uses an ephemeral key in memory and exercises encrypted PKCS#8 export, import and signature verification. .NET 10 marks the ML-DSA PKCS#8 APIs as experimental. Keep the tool and a tested backup before upgrading the SDK.
+
+The CI command `check-key-format` only checks the decoded key length. The local `check-key` command imports the key with the native provider. Sigstore verifies build provenance before signing and uses its own cryptographic infrastructure.
+
 ## Initial trust
 
-Choose a private directory outside any repository or cloud sync folder, preferably on encrypted removable storage. Adjust the drive and directory below. Use a strong unique passphrase. The tool reads it twice without echo and stores an encrypted PKCS#8 key (AES-256-CBC, PBKDF2-HMAC-SHA256 with 600,000 iterations). Only the public SPKI goes into the checkout.
+Choose a private directory outside any repository or cloud sync folder, preferably on encrypted removable storage. Adjust the drive and directory below. Use a strong unique passphrase. The tool reads it twice without echo and stores an encrypted PKCS#8 key (AES-256-CBC, PBKDF2-HMAC-SHA256 with 600,000 iterations). Only the Base64-encoded 2,592-byte raw public key goes into the checkout.
 
 ```powershell
 dotnet build tools/ForkSigner -c Release
 $tool = "tools/ForkSigner/bin/Release/net10.0/ForkSigner.dll"
 $key = "E:\Signing\hass-agent.p8"
+dotnet $tool self-test
 dotnet $tool init $key
 dotnet $tool check-key
 ```
@@ -34,6 +41,6 @@ dotnet $tool verify $tag $assets
 
 ## Installation and recovery
 
-The client requires ECDSA P-384 with SHA-384 and a 96-byte IEEE P1363 signature over the exact manifest bytes with the embedded public key. It checks the repository, tag, newer version, expiry, installer name, size, SHA-384 and embedded product identity. The standalone verifier also checks the archive. The client does not run Cosign. The maintainer checks Sigstore before signing. Private mode remains notification-only. This process does not provide an Authenticode publisher identity or SmartScreen reputation.
+The client requires a 4,627-byte ML-DSA-87 signature over the exact manifest bytes with the embedded public key. It checks the repository, tag, newer version, expiry, installer name, size, SHA-384 and embedded product identity. The standalone verifier also checks the archive. The client does not run Cosign. The maintainer checks Sigstore before signing. Private mode remains notification-only. This process does not provide an Authenticode publisher identity or SmartScreen reputation.
 
 Manifests expire after 365 days. Publish a fresh signed release before expiry to keep upgrades available. Use a reliable system clock. For planned rotation, ship a transition build containing the next public key and approve it with the old key from a separate trusted signer checkout. Clients that miss the transition require a trusted manual upgrade. If the key is lost or compromised, stop publishing, disable automatic installation and distribute a replacement build and fingerprint through an independently trusted channel. There is no automatic revocation service.

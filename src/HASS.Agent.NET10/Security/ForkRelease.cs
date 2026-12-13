@@ -24,17 +24,32 @@ internal sealed record ForkRelease(string Repository, string Tag, string Install
     internal static string InstallerName(string tag) => $"HASS.Agent.NET10-Setup-{VersionOf(tag)}.exe";
     internal static string ArchiveName(string tag) => $"HASS.Agent.NET10-win-x64-{VersionOf(tag)}.zip";
 
+    internal static void RequireSupport()
+    {
+        if (!MLDsa.IsSupported)
+            throw new PlatformNotSupportedException("ML-DSA-87 is unavailable. Automatic installation is blocked.");
+    }
+
+    internal static MLDsa ImportVerifier(byte[] encoded)
+    {
+        RequireSupport();
+        ValidatePublicKeySize(encoded);
+        return MLDsa.ImportMLDsaPublicKey(MLDsaAlgorithm.MLDsa87, encoded);
+    }
+
+    internal static void ValidatePublicKeySize(byte[] encoded)
+    {
+        if (encoded.Length != MLDsaAlgorithm.MLDsa87.PublicKeySizeInBytes)
+            throw new CryptographicException("Expected a raw ML-DSA-87 public key.");
+    }
+
     internal static ForkRelease Verify(byte[] manifest, byte[] signature, string publicKey,
         string repository, string tag, string installer, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(publicKey))
             throw new InvalidOperationException("This build has no trusted fork signing key.");
-        using var key = ECDsa.Create();
-        var encoded = Convert.FromBase64String(publicKey);
-        key.ImportSubjectPublicKeyInfo(encoded, out var read);
-        if (read != encoded.Length || key.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP384.Oid.Value
-            || signature.Length != 96 || !key.VerifyData(manifest, signature, HashAlgorithmName.SHA384,
-                DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
+        using var key = ImportVerifier(Convert.FromBase64String(publicKey));
+        if (signature.Length != MLDsaAlgorithm.MLDsa87.SignatureSizeInBytes || !key.VerifyData(manifest, signature))
             throw new CryptographicException("Invalid fork release signature.");
 
         var release = JsonSerializer.Deserialize<ForkRelease>(manifest);

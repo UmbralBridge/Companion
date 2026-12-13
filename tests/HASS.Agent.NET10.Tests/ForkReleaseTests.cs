@@ -16,17 +16,18 @@ public class ForkReleaseTests
     [Fact]
     public void OnlyThePinnedKeyCanAuthorizeAnExactRelease()
     {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
-        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP384);
-        var pin = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
+        Assert.SkipUnless(MLDsa.IsSupported, "Native ML-DSA unavailable.");
+        using var key = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa87);
+        using var other = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa87);
+        var pin = Convert.ToBase64String(key.ExportMLDsaPublicKey());
         var data = JsonSerializer.SerializeToUtf8Bytes(Model);
-        var sig = key.SignData(data, HashAlgorithmName.SHA384);
+        var sig = key.SignData(data);
         ForkRelease Verify(string trusted, string tag = Tag, string repo = ForkRelease.Repo, int day = 0) =>
             ForkRelease.Verify(data, sig, trusted, repo, tag, Model.Installer, Now.AddDays(day));
 
         Assert.Equal(Model, Verify(pin));
         Assert.Throws<InvalidOperationException>(() => Verify(""));
-        Assert.Throws<CryptographicException>(() => Verify(Convert.ToBase64String(other.ExportSubjectPublicKeyInfo())));
+        Assert.Throws<CryptographicException>(() => Verify(Convert.ToBase64String(other.ExportMLDsaPublicKey())));
         Assert.Throws<InvalidDataException>(() => Verify(pin, "v10.15.1"));
         Assert.Throws<InvalidDataException>(() => Verify(pin, repo: "other/repo"));
         Assert.Throws<InvalidDataException>(() => Verify(pin, day: 1));
@@ -38,15 +39,36 @@ public class ForkReleaseTests
     }
 
     [Fact]
-    public void RejectsP256EvenWhenTheMatchingKeyIsPinned()
+    public void RejectsOtherParameterSetsAndTruncatedSignatures()
     {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        Assert.SkipUnless(MLDsa.IsSupported, "Native ML-DSA unavailable.");
+        foreach (var algorithm in new[] { MLDsaAlgorithm.MLDsa44, MLDsaAlgorithm.MLDsa65 })
+        {
+            using var other = MLDsa.GenerateKey(algorithm);
+            Assert.Throws<CryptographicException>(() => ForkRelease.ImportVerifier(other.ExportMLDsaPublicKey()));
+        }
+        using var key = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa87);
+        var bytes = key.ExportMLDsaPublicKey();
+        Assert.Throws<CryptographicException>(() => ForkRelease.ImportVerifier([.. bytes, 0]));
+        var data = JsonSerializer.SerializeToUtf8Bytes(Model);
+        var signature = key.SignData(data);
+        Assert.Throws<CryptographicException>(() => ForkRelease.Verify(data, signature[..^1],
+            Convert.ToBase64String(bytes), ForkRelease.Repo, Tag, Model.Installer, Now));
+    }
+
+    [Theory]
+    [InlineData(256)]
+    [InlineData(384)]
+    public void RejectsClassicalSignaturesEvenWithTheMatchingKey(int bits)
+    {
+        using var key = ECDsa.Create(bits == 256 ? ECCurve.NamedCurves.nistP256 : ECCurve.NamedCurves.nistP384);
         var pin = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
         var data = JsonSerializer.SerializeToUtf8Bytes(Model);
         var signature = key.SignData(data, HashAlgorithmName.SHA384);
         Assert.True(key.VerifyData(data, signature, HashAlgorithmName.SHA384));
-        Assert.Throws<CryptographicException>(() =>
-            ForkRelease.Verify(data, signature, pin, ForkRelease.Repo, Tag, Model.Installer, Now));
+        void Verify() => ForkRelease.Verify(data, signature, pin, ForkRelease.Repo, Tag, Model.Installer, Now);
+        if (MLDsa.IsSupported) Assert.Throws<CryptographicException>(Verify);
+        else Assert.Throws<PlatformNotSupportedException>(Verify);
     }
 
     [Fact]

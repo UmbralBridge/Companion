@@ -346,6 +346,17 @@ internal sealed class MainForm : Form
 
         // The Danger Zone tab is opt-in via the General page checkbox.
         _nav[^1].Panel.Visible = _settings.DangerZoneEnabled;
+        navContainer.Resize += (_, _) =>
+        {
+            // Keep even the last page reachable when the window is at its minimum height.
+            var row = Math.Min(D(44), Math.Max(D(24), (navContainer.ClientSize.Height - D(12)) / _nav.Count));
+            for (var i = 0; i < _nav.Count; i++)
+            {
+                var item = _nav[i];
+                item.Panel.SetBounds(0, D(6) + i * row, navContainer.ClientSize.Width, row);
+                item.Indicator.Height = item.Label.Height = row;
+            }
+        };
 
         sidebar.Controls.Add(navContainer);
         sidebar.Controls.Add(version);
@@ -556,20 +567,23 @@ internal sealed class MainForm : Form
 
         var card3 = MakeCard(page, 28, 618, 720, 120, S("General.Files"));
         _generalFilesCard = card3;
-        card3.Controls.Add(new Label
+        var paths = new Label
         {
-            Text = $"{S("General.Settings")}: {_paths.SettingsFile}", Location = Pt(20, 42),
-            Size = Sz(660, 20), ForeColor = TextMuted, Font = new Font("Segoe UI", 8.5F)
-        });
-        card3.Controls.Add(new Label
-        {
-            Text = $"{S("General.Log")}: {_paths.LogFile}", Location = Pt(20, 60),
-            Size = Sz(660, 20), ForeColor = TextMuted, Font = new Font("Segoe UI", 8.5F)
-        });
+            Text = $"{S("General.Settings")}: {_paths.SettingsFile}\n{S("General.Log")}: {_paths.LogFile}",
+            Location = Pt(20, 40), ForeColor = TextMuted, Font = new Font("Segoe UI", 8.5F),
+            UseMnemonic = false, AutoSize = true
+        };
+        card3.Controls.Add(paths);
         var openBtn = MakeSecondaryButton(S("General.OpenFolder"), 140, 28);
         openBtn.Location = Pt(20, 82);
         openBtn.Click += (_, _) => OpenFolder(_paths.ConfigDirectory);
         card3.Controls.Add(openBtn);
+        card3.Layout += (_, _) =>
+        {
+            paths.MaximumSize = new Size(Math.Max(D(160), card3.ClientSize.Width - D(40)), 0);
+            openBtn.Top = paths.Bottom + D(8);
+            card3.Height = openBtn.Bottom + D(12);
+        };
 
         // Backup / restore and the classic HASS.Agent's settings: everyday tools. They were in the
         // Danger Zone, where the import from the classic app was hidden behind its switch.
@@ -609,7 +623,7 @@ internal sealed class MainForm : Form
             _mqttWarning.Size = new Size(card.Width, D(34));
             card.Top = _mqttWarning.Visible ? D(96) : D(56);
             _mqttWarning.BringToFront();
-            _mqttTestResult.Width = Math.Max(D(220), card.ClientSize.Width - D(208));
+            _mqttTestResult.Width = Math.Max(D(140), card.ClientSize.Width - D(208));
         }
 
         page.Layout += (_, _) => LayoutMqttPage();
@@ -735,17 +749,16 @@ internal sealed class MainForm : Form
         var card = MakeCard(page, 28, cardTop, 600, 336, S("HaApi.Connection"));
         void LayoutHaApiPage()
         {
-            _haApiDisabledWarning.Location = Pt(28, 56);
-            _haApiDisabledWarning.Size = new Size(card.Width, D(34));
-            descLabel.Location = Pt(28, _haApiDisabledWarning.Visible ? 98 : 56);
-            descLabel.Size = new Size(card.Width, D(32));
-            card.Top = _haApiDisabledWarning.Visible ? D(138) : D(96);
+            _haApiDisabledWarning.Location = new Point(D(28), D(56) + page.AutoScrollPosition.Y);
+            FitNotice(_haApiDisabledWarning, card.Width, 34);
+            descLabel.Location = new Point(D(28), _haApiDisabledWarning.Visible ? _haApiDisabledWarning.Bottom + D(8) : _haApiDisabledWarning.Top);
+            FitNotice(descLabel, card.Width, 32);
+            card.Top = descLabel.Bottom + D(8);
             _haApiHttpWarningIcon.Location = new Point(_haApiUrl.Right + D(8), _haApiUrl.Top);
-            _haApiTestResult.Width = Math.Max(D(220), card.ClientSize.Width - D(208));
             if (limLabel is not null)
             {
                 limLabel.Location = new Point(D(28), card.Bottom + D(8));
-                limLabel.Size = new Size(card.Width, D(44));
+                FitNotice(limLabel, card.Width, 44);
                 limLabel.BringToFront();
             }
 
@@ -807,7 +820,6 @@ internal sealed class MainForm : Form
         _haApiCreateUser.Visible = false;
         _haApiCreateUser.Click += async (_, _) => await CreateOwnHaUserAsync();
         card.Controls.Add(_haApiCreateUser);
-        card.Layout += (_, _) => LayoutTokenUserLine();
         y += 36;
 
         // The connection comes up a moment after a save; the line follows it while the page shows.
@@ -836,6 +848,24 @@ internal sealed class MainForm : Form
         _haApiTestResult.Font = new Font("Segoe UI", 9F);
         _haApiTestResult.TextAlign = ContentAlignment.MiddleLeft;
         card.Controls.Add(_haApiTestResult);
+        void LayoutConnection()
+        {
+            var width = Math.Max(D(160), card.ClientSize.Width - D(40));
+            FitNotice(_haApiTokenUser, width, 30);
+            var next = _haApiTokenUser.Bottom + D(8);
+            if (_haApiCreateUser.Visible)
+            {
+                _haApiCreateUser.Location = new Point(D(20), next);
+                next = _haApiCreateUser.Bottom + D(8);
+            }
+            testBtn.Top = next;
+            _haApiTestResult.Location = new Point(testBtn.Left, testBtn.Bottom + D(6));
+            FitNotice(_haApiTestResult, width, 32);
+            card.Height = Math.Max(D(336), _haApiTestResult.Bottom + D(12));
+        }
+        card.Layout += (_, _) => LayoutConnection();
+        _haApiTokenUser.TextChanged += (_, _) => LayoutConnection();
+        _haApiTestResult.TextChanged += (_, _) => LayoutConnection();
 
         limLabel = new Label
         {
@@ -960,27 +990,7 @@ internal sealed class MainForm : Form
             _haApiCreateUser.Visible = user.IsAdmin && !unsaved && canProvision;
         }
 
-        LayoutTokenUserLine();
-    }
-
-    /// <summary>
-    /// The line under the token has the room up to the button next to it, or the card's width
-    /// when the button is hidden; with a fixed width a longer user name cut it to "not an".
-    /// </summary>
-    private void LayoutTokenUserLine()
-    {
-        if (_haApiTokenUser.Parent is not { } card)
-        {
-            return;
-        }
-
-        var width = _haApiCreateUser is { Visible: true }
-            ? Math.Max(D(200), _haApiCreateUser.Left - _haApiTokenUser.Left - D(8))
-            : Math.Max(D(330), card.ClientSize.Width - D(40));
-        if (_haApiTokenUser.Width != width)
-        {
-            _haApiTokenUser.Width = width;
-        }
+        _haApiTokenUser.Parent?.PerformLayout();
     }
 
     private void ConfigureStatusLabel(Label label, string text, Color background, Color foreground)
@@ -1043,7 +1053,8 @@ internal sealed class MainForm : Form
 
     private void LayoutGeneralStatusMessages()
     {
-        var y = D(56);
+        var origin = _generalDeviceCard?.Parent is Panel page ? page.AutoScrollPosition.Y : 0;
+        var y = origin + D(56);
         var statusWidth = _generalDeviceCard?.Width ?? D(720);
         foreach (var label in new[] { _generalNotConfiguredError, _generalServiceWarning, _generalOtherSessionInfo })
         {
@@ -1063,7 +1074,7 @@ internal sealed class MainForm : Form
             y += height + D(8);
         }
 
-        var firstCardTop = y == D(56) ? D(64) : y + D(8);
+        var firstCardTop = y + D(8);
         if (_generalDeviceCard is not null)
         {
             _generalDeviceCard.Top = firstCardTop;
@@ -1090,15 +1101,37 @@ internal sealed class MainForm : Form
         }
     }
 
+    private void FitNotice(Label label, int width, int minimumHeight)
+    {
+        var available = Math.Max(D(100), width - label.Padding.Horizontal);
+        var size = TextRenderer.MeasureText(label.Text, label.Font, new Size(available, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+        label.Size = new Size(width, Math.Max(D(minimumHeight), size.Height + label.Padding.Vertical + D(10)));
+    }
+
+    private int LayoutHintRows(Panel card, List<(Button Button, Label Hint)> rows, int top)
+    {
+        var y = D(top);
+        foreach (var (button, hint) in rows)
+        {
+            var beside = card.ClientSize.Width - button.Right - D(32) >= D(250);
+            button.Top = y;
+            hint.Location = beside ? new Point(button.Right + D(12), y) : new Point(button.Left, button.Bottom + D(4));
+            FitNotice(hint, card.ClientSize.Width - hint.Left - D(20), beside ? 32 : 0);
+            y = hint.Bottom + D(10);
+        }
+        return y;
+    }
+
     private void LayoutServiceStatusMessage()
     {
-        var firstCardTop = D(56);
+        var firstCardTop = D(56) + (_serviceStatusCard?.Parent is Panel page ? page.AutoScrollPosition.Y : 0);
         if (_serviceWarning.Visible)
         {
-            _serviceWarning.Location = Pt(28, 56);
-            _serviceWarning.Size = new Size(_serviceStatusCard?.Width ?? D(600), D(34));
+            _serviceWarning.Location = new Point(D(28), firstCardTop);
+            FitNotice(_serviceWarning, _serviceStatusCard?.Width ?? D(600), 34);
             _serviceWarning.BringToFront();
-            firstCardTop = D(98);
+            firstCardTop = _serviceWarning.Bottom + D(8);
         }
 
         if (_serviceStatusCard is not null)
@@ -1162,6 +1195,11 @@ internal sealed class MainForm : Form
         var nameTip = new ToolTip { AutomaticDelay = 150, AutoPopDelay = 15000, InitialDelay = 150, ReshowDelay = 100, ShowAlways = true };
         nameTip.SetToolTip(nameInfo, S("Cap.CustomNotificationNameHint"));
         card1.Controls.Add(nameInfo);
+        card1.Layout += (_, _) =>
+        {
+            _notificationName.Width = Math.Clamp(card1.ClientSize.Width - _notificationName.Left - D(56), D(80), D(260));
+            nameInfo.Left = _notificationName.Right + D(8);
+        };
         y += 36;
         y = AddCheck(card1, _capSensorsService, S("Cap.SensorsService"), y);
         y = AddCheck(card1, _capSensorsApp, S("Cap.SensorsApp"), y);
@@ -1185,8 +1223,8 @@ internal sealed class MainForm : Form
         var cmdY = 408;
         var card2 = MakeCard(page, 28, cmdY, 600, 50 + SystemCommandCatalog.Commands.Count * 30 + 16, S("Cap.Commands"));
         y = 44;
-        card2.Controls.Add(new Label { Text = S("Cap.ColTray"), Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = TextMuted, Location = Pt(320, y), AutoSize = true });
-        card2.Controls.Add(new Label { Text = S("Cap.ColService"), Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = TextMuted, Location = Pt(410, y), AutoSize = true });
+        card2.Controls.Add(new Label { Text = S("Cap.ColTray"), Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = TextMuted, Location = Pt(248, y), AutoSize = true });
+        card2.Controls.Add(new Label { Text = S("Cap.ColService"), Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = TextMuted, Location = Pt(326, y), AutoSize = true });
         y += 24;
 
         foreach (var cmd in SystemCommandCatalog.Commands)
@@ -1194,17 +1232,17 @@ internal sealed class MainForm : Form
             card2.Controls.Add(new Label
             {
                 Text = S($"Cmd.{cmd.Name}"), Location = Pt(20, y + 2),
-                Size = Sz(280, 22), ForeColor = TextBody
+                Size = Sz(224, 22), ForeColor = TextBody
             });
 
-            var tray = new CheckBox { Location = Pt(324, y), AutoSize = true, Enabled = cmd.SupportsTrayApp };
+            var tray = new CheckBox { Location = Pt(260, y), AutoSize = true, Enabled = cmd.SupportsTrayApp };
             tray.CheckedChanged += (_, _) => RefreshPowerCommandsState();
             card2.Controls.Add(tray);
 
             CheckBox? service = null;
             if (cmd.SupportsService)
             {
-                service = new CheckBox { Location = Pt(418, y), AutoSize = true };
+                service = new CheckBox { Location = Pt(340, y), AutoSize = true };
                 service.CheckedChanged += (_, _) => RefreshPowerCommandsState();
                 card2.Controls.Add(service);
             }
@@ -1212,7 +1250,7 @@ internal sealed class MainForm : Form
             {
                 card2.Controls.Add(new Label
                 {
-                    Text = "—", Location = Pt(420, y + 1), AutoSize = true, ForeColor = TextMuted
+                    Text = "—", Location = Pt(342, y + 1), AutoSize = true, ForeColor = TextMuted
                 });
             }
 
@@ -1465,10 +1503,12 @@ internal sealed class MainForm : Form
         };
         card3.Controls.Add(powerHelp);
         FollowCardWidth(card3, powerHelp);
-        card3.Controls.Add(new Label
+        var powerCommands = new Label
         {
             Text = S("Mp.PowerCommands"), Location = Pt(20, 158), Size = Sz(560, 22), ForeColor = TextBody
-        });
+        };
+        card3.Controls.Add(powerCommands);
+        FollowCardWidth(card3, powerCommands);
         // One command per line: the three together do not fit a line in Hungarian.
         _powerCommandsState.Location = Pt(20, 182);
         _powerCommandsState.Size = Sz(560, 64);
@@ -1866,12 +1906,14 @@ internal sealed class MainForm : Form
     private void SetupBuiltInGrid()
     {
         StyleGrid(_builtInGrid);
-        _builtInGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "TrayApp", HeaderText = S("Cap.ColTray"), Width = D(50) });
+        _builtInGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCellsExceptHeaders;
+        _builtInGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "TrayApp", HeaderText = S("Cap.ColTray"), Width = D(60) });
         _builtInGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Service", HeaderText = S("Cap.ColSvc"), Width = D(50) });
         _builtInGrid.Columns.Add(new DataGridViewTextBoxColumn
         {
             Name = "Name", HeaderText = S("Sensors.Sensor"), AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-            MinimumWidth = D(200), ReadOnly = true
+            MinimumWidth = D(145), ReadOnly = true,
+            DefaultCellStyle = { WrapMode = DataGridViewTriState.True }
         });
         // Fast, normal or hourly is the user's choice; push-driven and startup sensors keep
         // theirs (the cell is locked for them).
@@ -1897,7 +1939,7 @@ internal sealed class MainForm : Form
         // Shift and Ctrl pick several rows: Remove and Test then work on all of them.
         _customGrid.MultiSelect = true;
         _customGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Enabled", HeaderText = S("Sensors.Active"), Width = D(50) });
-        _customGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "TrayApp", HeaderText = S("Cap.ColTray"), Width = D(50) });
+        _customGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "TrayApp", HeaderText = S("Cap.ColTray"), Width = D(60) });
         _customGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Service", HeaderText = S("Cap.ColSvc"), Width = D(50) });
         var sensorTypes = new[]
         {
@@ -1948,7 +1990,7 @@ internal sealed class MainForm : Form
         StyleGrid(_customCommandGrid);
         _customCommandGrid.MultiSelect = true;
         _customCommandGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Enabled", HeaderText = S("Sensors.Active"), Width = D(50) });
-        _customCommandGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "TrayApp", HeaderText = S("Cap.ColTray"), Width = D(50) });
+        _customCommandGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "TrayApp", HeaderText = S("Cap.ColTray"), Width = D(60) });
         _customCommandGrid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Service", HeaderText = S("Cap.ColSvc"), Width = D(50) });
         var commandTypes = CustomCommandTypes.InOrder
             .Select(t => new KeyValuePair<string, string>(t, S($"CmdType.{t}")))
@@ -2181,6 +2223,7 @@ internal sealed class MainForm : Form
         var card1 = MakeCard(page, 28, 56, 600, 160, S("Service.Status"));
         _serviceStatusCard = card1;
         card1.Controls.Add(statusLabel);
+        FollowCardWidth(card1, statusLabel);
 
         var refreshBtn = MakeSecondaryButton(S("Service.Refresh"), 100, 30);
         refreshBtn.Location = Pt(20, 116);
@@ -2278,7 +2321,7 @@ internal sealed class MainForm : Form
         // which an administrator makes, as the service. They were in the Danger Zone.
         var card3 = MakeCard(page, 28, 380, 600, 140, S("Service.Users"));
         _serviceUsersCard = card3;
-        var usersHints = new List<Label>();
+        var usersHints = new List<(Button Button, Label Hint)>();
         Button AddUsersRow(int row, string textKey, string hintKey)
         {
             var y = 48 + row * 42;
@@ -2292,7 +2335,7 @@ internal sealed class MainForm : Form
                 TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true
             };
             card3.Controls.Add(hint);
-            usersHints.Add(hint);
+            usersHints.Add((button, hint));
             return button;
         }
 
@@ -2302,12 +2345,7 @@ internal sealed class MainForm : Form
         kioskBtn.Click += (_, _) => KioskForm.Show(this, _log);
         card3.Layout += (_, _) =>
         {
-            foreach (var hint in usersHints)
-            {
-                hint.Width = Math.Max(D(160), card3.ClientSize.Width - hint.Left - D(20));
-            }
-
-            var height = kioskBtn.Bottom + D(20);
+            var height = LayoutHintRows(card3, usersHints, 48) + D(10);
             if (card3.Height != height)
             {
                 card3.Height = height;
@@ -2351,11 +2389,12 @@ internal sealed class MainForm : Form
             Text = $"{S("About.Developer")}: {_settings.Manufacturer}",
             ForeColor = TextBody, Location = Pt(122, 86), AutoSize = true
         });
-        card.Controls.Add(new Label
+        var description = new Label
         {
             Text = S("About.Description"),
-            ForeColor = TextMuted, Location = Pt(122, 120), AutoSize = true
-        });
+            ForeColor = TextMuted, Location = Pt(122, 120)
+        };
+        card.Controls.Add(description);
 
         var websiteBtn = MakeSecondaryButton(S("About.Website"), 110, 32);
         websiteBtn.Click += (_, _) => OpenUrl(AppIdentity.WebsiteUrl);
@@ -2393,6 +2432,8 @@ internal sealed class MainForm : Form
         card.Layout += (_, _) =>
         {
             var width = Math.Max(D(200), card.ClientSize.Width - buttons.Left - D(20));
+            FitNotice(description, Math.Max(D(150), card.ClientSize.Width - description.Left - D(20)), 24);
+            buttons.Top = Math.Max(D(174), description.Bottom + D(8));
             buttons.Width = width;
             buttons.Height = buttons.GetPreferredSize(new Size(width, 0)).Height;
             card.Height = buttons.Bottom + D(20);
@@ -2419,7 +2460,7 @@ internal sealed class MainForm : Form
     private Panel BuildUpdatesCard(Panel page)
     {
         var card = MakeCard(page, 28, 362, 600, 200, S("About.Updates"));
-        var hints = new List<Label>();
+        var hints = new List<(Button Button, Label Hint)>();
         Button AddRow(int row, Button button, string hintText)
         {
             var y = 48 + row * 46;
@@ -2432,7 +2473,7 @@ internal sealed class MainForm : Form
                 TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true
             };
             card.Controls.Add(hint);
-            hints.Add(hint);
+            hints.Add((button, hint));
             return button;
         }
 
@@ -2444,17 +2485,12 @@ internal sealed class MainForm : Form
         proxyBtn.Click += (_, _) => ShowProxySettings();
         _updateSettingsButtons.Clear();
         _updateSettingsButtons.AddRange([settingsBtn, proxyBtn]);
-        _proxyHint = hints[^1];
+        _proxyHint = hints[^1].Hint;
         UpdateProxyHint();
 
         card.Layout += (_, _) =>
         {
-            foreach (var hint in hints)
-            {
-                hint.Width = Math.Max(D(160), card.ClientSize.Width - hint.Left - D(20));
-            }
-
-            var height = proxyBtn.Bottom + D(20);
+            var height = LayoutHintRows(card, hints, 48) + D(10);
             if (card.Height != height)
             {
                 card.Height = height;
@@ -2717,7 +2753,7 @@ internal sealed class MainForm : Form
             return card;
         }
 
-        var hintLabels = new List<Label>();
+        var hintLabels = new List<(Button Button, Label Hint)>();
 
         Button AddToolRow(int row, string textKey, string hintKey)
         {
@@ -2734,7 +2770,7 @@ internal sealed class MainForm : Form
                 TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true
             };
             toolsCard.Controls.Add(hint);
-            hintLabels.Add(hint);
+            hintLabels.Add((btn, hint));
             return btn;
         }
 
@@ -2785,15 +2821,11 @@ internal sealed class MainForm : Form
 
         toolsCard.Layout += (_, _) =>
         {
-            var hintWidth = Math.Max(D(200), toolsCard.ClientSize.Width - D(262) - D(20));
-            foreach (var hint in hintLabels)
-            {
-                hint.Width = hintWidth;
-            }
+            var top = LayoutHintRows(toolsCard, hintLabels, 44) + D(4);
 
             // The sentence wraps at this width: the box is as tall as its text needs and the card
             // grows with it, otherwise a narrow window cut the end of the warning off.
-            fastCheck.Width = Math.Max(D(420), toolsCard.ClientSize.Width - D(40));
+            fastCheck.Width = Math.Max(D(160), toolsCard.ClientSize.Width - D(40));
             var textHeight = TextRenderer.MeasureText(
                 fastCheck.Text, fastCheck.Font, new Size(fastCheck.Width - D(24), int.MaxValue),
                 TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height;
@@ -2803,7 +2835,6 @@ internal sealed class MainForm : Form
                 fastCheck.Height = height;
             }
 
-            var top = factoryBtn.Bottom + D(14);
             if (fastCheck.Top != top)
             {
                 fastCheck.Top = top;
@@ -4437,7 +4468,7 @@ internal sealed class MainForm : Form
         var designWidth = D(inputWidth);
         card.Layout += (_, _) =>
         {
-            var available = card.ClientSize.Width - input.Left - D(20);
+            var available = card.ClientSize.Width - input.Left - D(input == _haApiUrl ? 56 : 20);
             input.Width = Math.Max(D(80), Math.Min(designWidth, available));
         };
 

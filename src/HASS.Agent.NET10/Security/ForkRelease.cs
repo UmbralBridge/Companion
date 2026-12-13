@@ -5,8 +5,8 @@ using System.Text.RegularExpressions;
 namespace HASS.Agent.Companion.Security;
 
 /// <summary>The offline signer and the installed client share the same release format.</summary>
-internal sealed record ForkRelease(string Repository, string Tag, string Installer, string Sha256,
-    long Bytes, string Archive, string ArchiveSha256, DateTimeOffset Expires)
+internal sealed record ForkRelease(string Repository, string Tag, string Installer, string Sha384,
+    long Bytes, string Archive, string ArchiveSha384, DateTimeOffset Expires)
 {
     internal const string Repo = "genio720/HASS.Agent.NET10";
     internal const string Manifest = "release-manifest.json";
@@ -32,8 +32,8 @@ internal sealed record ForkRelease(string Repository, string Tag, string Install
         using var key = ECDsa.Create();
         var encoded = Convert.FromBase64String(publicKey);
         key.ImportSubjectPublicKeyInfo(encoded, out var read);
-        if (read != encoded.Length || key.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value
-            || signature.Length != 64 || !key.VerifyData(manifest, signature, HashAlgorithmName.SHA256,
+        if (read != encoded.Length || key.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP384.Oid.Value
+            || signature.Length != 96 || !key.VerifyData(manifest, signature, HashAlgorithmName.SHA384,
                 DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
             throw new CryptographicException("Invalid fork release signature.");
 
@@ -41,14 +41,14 @@ internal sealed record ForkRelease(string Repository, string Tag, string Install
         if (release is null || repository != Repo || release.Repository != repository || release.Tag != tag
             || installer != InstallerName(tag) || release.Installer != installer || release.Archive != ArchiveName(tag)
             || release.Bytes is <= 0 or > MaximumBytes || release.Expires <= now
-            || release.Sha256?.Length != 64 || release.ArchiveSha256?.Length != 64)
+            || release.Sha384?.Length != 96 || release.ArchiveSha384?.Length != 96)
             throw new InvalidDataException("The signed release is expired or does not match the requested update.");
         return release;
     }
 
     internal async Task CopyVerifiedAsync(Stream source, Stream output, CancellationToken token)
     {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA384);
         var buffer = new byte[81920];
         long length = 0;
         int count;
@@ -59,7 +59,7 @@ internal sealed record ForkRelease(string Repository, string Tag, string Install
             hash.AppendData(buffer, 0, count);
             await output.WriteAsync(buffer.AsMemory(0, count), token);
         }
-        if (length != Bytes || Convert.ToHexString(hash.GetHashAndReset()) != Sha256)
-            throw new CryptographicException("Installer does not match the signed SHA-256 digest.");
+        if (length != Bytes || Convert.ToHexString(hash.GetHashAndReset()) != Sha384)
+            throw new CryptographicException("Installer does not match the signed SHA-384 digest.");
     }
 }

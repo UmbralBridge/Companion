@@ -23,9 +23,9 @@ static int Run(string[] args)
         var bytes = Convert.FromBase64String(File.ReadAllText(pin));
         if (bytes.Length == 0) throw new InvalidOperationException("No public key configured. Run init before tagging a release.");
         verifier.ImportSubjectPublicKeyInfo(bytes, out var read);
-        if (read != bytes.Length || verifier.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value)
-            throw new CryptographicException("Expected a P-256 public key.");
-        Console.WriteLine("Public key fingerprint (SHA-256) " + Convert.ToHexString(SHA256.HashData(bytes)));
+        if (read != bytes.Length || verifier.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP384.Oid.Value)
+            throw new CryptographicException("Expected a P-384 public key.");
+        Console.WriteLine("Public key fingerprint (SHA-384) " + Convert.ToHexString(SHA384.HashData(bytes)));
     }
     else if (args is ["verify", var version, var directory])
     {
@@ -35,14 +35,14 @@ static int Run(string[] args)
             ForkRelease.Repo, version, name, DateTimeOffset.UtcNow);
         using var binary = File.OpenRead(Path.Combine(directory, name));
         using var package = File.OpenRead(Path.Combine(directory, verified.Archive));
-        if (binary.Length != verified.Bytes || Digest(binary) != verified.Sha256 || Digest(package) != verified.ArchiveSha256)
+        if (binary.Length != verified.Bytes || Digest(binary) != verified.Sha384 || Digest(package) != verified.ArchiveSha384)
             throw new CryptographicException("Release contents differ from the signed manifest.");
         Console.WriteLine("Verified the manifest and both release files.");
     }
     else if (args is ["init", var secret])
     {
         if (File.ReadAllText(pin).Trim().Length != 0) throw new InvalidOperationException("Public key already configured.");
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
         var password = Password("New passphrase");
         try
         {
@@ -83,7 +83,7 @@ static int Run(string[] args)
         }
         var model = new ForkRelease(ForkRelease.Repo, tag, installer, Digest(exe), exe.Length,
             archive, Digest(zip), DateTimeOffset.UtcNow.AddDays(365));
-        Console.WriteLine($"{model.Repository} {tag}\n{installer} {model.Sha256}\n{archive} {model.ArchiveSha256}");
+        Console.WriteLine($"{model.Repository} {tag}\n{installer} {model.Sha384}\n{archive} {model.ArchiveSha384}");
         Console.WriteLine("After verifying both Sigstore bundles and reviewing the tag, type the tag to approve signing.");
         if (Console.ReadLine() != tag) return 1;
         using var key = ECDsa.Create();
@@ -93,7 +93,7 @@ static int Run(string[] args)
         var pinned = File.ReadAllText(pin).Trim();
         if (Public(key) != pinned) throw new InvalidOperationException("Wrong signing key.");
         var json = JsonSerializer.SerializeToUtf8Bytes(model);
-        var signature = key.SignData(json, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+        var signature = key.SignData(json, HashAlgorithmName.SHA384, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
         ForkRelease.Verify(json, signature, pinned, ForkRelease.Repo, tag, installer, DateTimeOffset.UtcNow);
         File.WriteAllBytes(Path.Combine(folder, ForkRelease.Manifest), json);
         File.WriteAllBytes(Path.Combine(folder, ForkRelease.Signature), signature);
@@ -115,7 +115,7 @@ static string OutsideRepository(string path)
     return full;
 }
 
-static string Digest(Stream input) => Convert.ToHexString(SHA256.HashData(input));
+static string Digest(Stream input) => Convert.ToHexString(SHA384.HashData(input));
 static string Public(ECDsa key) => Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
 
 static char[] Password(string prompt)

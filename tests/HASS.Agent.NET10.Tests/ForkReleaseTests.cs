@@ -10,17 +10,17 @@ public class ForkReleaseTests
     private static readonly byte[] Content = "installer"u8.ToArray();
     private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
     private static readonly ForkRelease Model = new(ForkRelease.Repo, Tag, ForkRelease.InstallerName(Tag),
-        Convert.ToHexString(SHA256.HashData(Content)), Content.Length, ForkRelease.ArchiveName(Tag),
-        new string('A', 64), Now.AddDays(1));
+        Convert.ToHexString(SHA384.HashData(Content)), Content.Length, ForkRelease.ArchiveName(Tag),
+        new string('A', 96), Now.AddDays(1));
 
     [Fact]
     public void OnlyThePinnedKeyCanAuthorizeAnExactRelease()
     {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP384);
         var pin = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
         var data = JsonSerializer.SerializeToUtf8Bytes(Model);
-        var sig = key.SignData(data, HashAlgorithmName.SHA256);
+        var sig = key.SignData(data, HashAlgorithmName.SHA384);
         ForkRelease Verify(string trusted, string tag = Tag, string repo = ForkRelease.Repo, int day = 0) =>
             ForkRelease.Verify(data, sig, trusted, repo, tag, Model.Installer, Now.AddDays(day));
 
@@ -35,6 +35,18 @@ public class ForkReleaseTests
         data[1] ^= 1;
         sig[1] ^= 1;
         Assert.Throws<CryptographicException>(() => Verify(pin));
+    }
+
+    [Fact]
+    public void RejectsP256EvenWhenTheMatchingKeyIsPinned()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var pin = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
+        var data = JsonSerializer.SerializeToUtf8Bytes(Model);
+        var signature = key.SignData(data, HashAlgorithmName.SHA384);
+        Assert.True(key.VerifyData(data, signature, HashAlgorithmName.SHA384));
+        Assert.Throws<CryptographicException>(() =>
+            ForkRelease.Verify(data, signature, pin, ForkRelease.Repo, Tag, Model.Installer, Now));
     }
 
     [Fact]

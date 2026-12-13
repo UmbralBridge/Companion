@@ -128,7 +128,7 @@ The full documentation is the website, **[hass-agent.com](https://hass-agent.com
 
 ## Code Signing
 
-The Windows fork uses an ECDSA P-256 signature over a release manifest, with SHA-256 digests for the installer and archive. The signer checks both GitHub Actions Sigstore bundles before asking for the private key passphrase. The updater authenticates the manifest using its embedded public key, then verifies the installer bytes and version. Builds without a configured public key can check releases but cannot install them automatically.
+The Windows fork uses an ECDSA P-384 signature over a release manifest, with SHA-384 digests for the installer and archive. The signer checks both GitHub Actions Sigstore bundles before asking for the private key passphrase. The updater authenticates the manifest using its embedded public key, then verifies the installer bytes and version. Builds without a configured public key can check releases but cannot install them automatically.
 
 See [Fork release signing](FORK_SIGNING.md) for initial trust, publishing, verification and key recovery. These signatures are independent of Windows Authenticode. Windows can still display an unknown publisher warning.
 

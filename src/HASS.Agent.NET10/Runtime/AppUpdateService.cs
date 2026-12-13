@@ -41,11 +41,33 @@ internal static class AppUpdateService
         return parts.Count == 0 ? error.GetType().Name : string.Join(": ", parts) + ".";
     }
 
+    internal const string ReleasesApi = "https://api.github.com/repos/" + AppIdentity.GitHubRepository + "/releases";
+    internal const string ReleasesPage = AppIdentity.GitHubRepositoryUrl + "/releases";
+
+    internal static bool MatchesAsset(string? url, string tag, string name) =>
+        !string.IsNullOrWhiteSpace(name) && name != ".." && !name.Contains('/') && !name.Contains('\\')
+        && url == $"{ReleasesPage}/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(name)}";
+
     public static async Task<AppUpdateState> CheckAsync(string installedVersion, bool includePrereleases = false, UpdateProxy? proxy = null, CancellationToken cancellationToken = default)
     {
         try
         {
-            using var http = new HttpClient((proxy ?? UpdateProxy.Windows).CreateHandler());
+            using var handler = (proxy ?? UpdateProxy.Windows).CreateHandler();
+            handler.AllowAutoRedirect = false;
+            using var http = new HttpClient(handler);
+            return await CheckReleaseAsync(http, installedVersion, includePrereleases, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            return AppUpdateState.Failed(installedVersion, Reason(ex));
+        }
+    }
+
+    internal static async Task<AppUpdateState> CheckReleaseAsync(HttpClient http, string installedVersion,
+        bool includePrereleases, CancellationToken cancellationToken = default)
+    {
+        try
+        {
             http.DefaultRequestHeaders.UserAgent.ParseAdd($"{AppIdentity.ExecutableName}/{installedVersion}");
 
             // The releases/latest endpoint never returns pre-releases; the beta
@@ -53,28 +75,39 @@ internal static class AppUpdateService
             GitHubRelease? release;
             if (includePrereleases)
             {
-                var listUrl = $"https://api.github.com/repos/{AppIdentity.GitHubRepository}/releases?per_page=10";
+                var listUrl = $"{ReleasesApi}?per_page=10";
                 var releases = await http.GetFromJsonAsync<List<GitHubRelease>>(listUrl, cancellationToken);
+                if (releases is { Count: 0 }) return Unpublished(installedVersion);
                 release = releases?.FirstOrDefault(item => !item.Draft && !string.IsNullOrWhiteSpace(item.TagName));
             }
             else
             {
-                var latestUrl = $"https://api.github.com/repos/{AppIdentity.GitHubRepository}/releases/latest";
-                release = await http.GetFromJsonAsync<GitHubRelease>(latestUrl, cancellationToken);
+                var latestUrl = $"{ReleasesApi}/latest";
+                using var response = await http.GetAsync(latestUrl, cancellationToken);
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    // A public fork can have no stable release yet. Verify the repository exists.
+                    await http.GetFromJsonAsync<List<GitHubRelease>>($"{ReleasesApi}?per_page=1", cancellationToken);
+                    return Unpublished(installedVersion);
+                }
+                response.EnsureSuccessStatusCode();
+                release = await response.Content.ReadFromJsonAsync<GitHubRelease>(cancellationToken);
             }
 
-            if (release is null || string.IsNullOrWhiteSpace(release.TagName))
+            if (release is null || release.Draft || (!includePrereleases && release.Prerelease)
+                || string.IsNullOrWhiteSpace(release.TagName) || SplitVersion(release.TagName).Core is null)
             {
                 return AppUpdateState.Failed(installedVersion, NoRelease);
             }
 
-            var asset = SelectReleaseAsset(release.Assets);
+            var asset = SelectReleaseAsset(release.Assets?
+                .Where(item => MatchesAsset(item.DownloadUrl, release.TagName, item.Name)).ToArray());
             return new AppUpdateState(
                 AppIdentity.DisplayName,
                 installedVersion,
                 release.TagName,
                 IsNewerVersion(release.TagName, installedVersion),
-                release.HtmlUrl ?? $"{AppIdentity.GitHubRepositoryUrl}/releases/latest",
+                $"{ReleasesPage}/tag/{Uri.EscapeDataString(release.TagName)}",
                 asset?.DownloadUrl,
                 asset?.Name,
                 DateTimeOffset.UtcNow,
@@ -188,9 +221,13 @@ internal static class AppUpdateService
         return text.ToString();
     }
 
+    private static AppUpdateState Unpublished(string installed) =>
+        new(AppIdentity.DisplayName, installed, installed, false, ReleasesPage, null, null, DateTimeOffset.UtcNow, null);
+
     public static async Task<string> DownloadAsync(AppUpdateState update, string targetDirectory, UpdateProxy? proxy = null, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(update.DownloadUrl) || string.IsNullOrWhiteSpace(update.AssetName))
+        if (string.IsNullOrWhiteSpace(update.DownloadUrl) || string.IsNullOrWhiteSpace(update.AssetName)
+            || !MatchesAsset(update.DownloadUrl, update.LatestVersion, update.AssetName))
         {
             throw new InvalidOperationException("No downloadable update asset is available.");
         }
@@ -368,7 +405,6 @@ internal static class AppUpdateService
 
     private sealed record GitHubRelease(
         [property: JsonPropertyName("tag_name")] string TagName,
-        [property: JsonPropertyName("html_url")] string? HtmlUrl,
         [property: JsonPropertyName("draft")] bool Draft,
         [property: JsonPropertyName("prerelease")] bool Prerelease,
         [property: JsonPropertyName("body")] string? Body,

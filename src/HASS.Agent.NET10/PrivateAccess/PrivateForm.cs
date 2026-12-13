@@ -1,4 +1,7 @@
+using System.Diagnostics;
+using HASS.Agent.Companion.Configuration;
 using HASS.Agent.Companion.Localization;
+using HASS.Agent.Companion.Runtime;
 
 namespace HASS.Agent.Companion.PrivateAccess;
 
@@ -33,9 +36,39 @@ internal sealed class PrivateForm : Form
         fields.Controls.Add(hold);
         fields.Controls.Add(_connect);
         fields.Controls.Add(_status);
+        AddUpdateCheck(fields);
         Controls.Add(fields);
         _connect.Click += (_, _) => Connect(() => (hold.Checked, music.Checked, (int)minutes.Value));
         FormClosing += (_, _) => _stop?.Cancel();
+    }
+
+    private void AddUpdateCheck(TableLayoutPanel fields)
+    {
+        var check = new Button { AutoSize = true, Text = Strings.Get("About.CheckUpdates") };
+        var result = new LinkLabel { AutoSize = true, MaximumSize = new Size(430, 0) };
+        var timer = new System.Windows.Forms.Timer { Interval = (int)TimeSpan.FromHours(12).TotalMilliseconds };
+        fields.Controls.Add(check);
+        fields.Controls.Add(result);
+        result.LinkClicked += (_, _) => Process.Start(new ProcessStartInfo(AppUpdateService.ReleasesPage) { UseShellExecute = true });
+        check.Click += Check;
+        Shown += Check;
+        timer.Tick += Check;
+        timer.Start();
+        Disposed += (_, _) => timer.Dispose();
+
+        async void Check(object? sender, EventArgs args)
+        {
+            if (!check.Enabled) return;
+            check.Enabled = false;
+            result.Text = Strings.Get("About.CheckingUpdates");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var update = await AppUpdateService.CheckAsync(CompanionSettings.GetSoftwareVersion(), cancellationToken: timeout.Token);
+            if (IsDisposed || Disposing) return;
+            check.Enabled = true;
+            result.Text = update.Error is not null ? Strings.Get("About.UpdateCheckFailed")
+                : update.ReleaseUrl == AppUpdateService.ReleasesPage ? Strings.Get("About.NoReleasesYet")
+                : string.Format(Strings.Get(update.UpdateAvailable ? "About.UpdateHeading" : "About.NoUpdates"), update.LatestVersion);
+        }
     }
 
     private async void Connect(Func<(bool Hold, bool Music, int Minutes)> settings)

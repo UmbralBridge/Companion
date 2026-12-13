@@ -215,7 +215,7 @@ internal sealed class CompanionSettings
     /// Prefers the informational version so pre-release suffixes (10.3.0-beta.1)
     /// survive — the assembly version would truncate them to 10.3.0.
     /// </summary>
-    private static string GetSoftwareVersion()
+    internal static string GetSoftwareVersion()
     {
         var assembly = typeof(CompanionSettings).Assembly;
         var info = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

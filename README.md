@@ -26,7 +26,9 @@ It is designed for Windows PCs you want to observe and control from Home Assista
 
 The .NET10 line starts at **version 10.0.0**. The classic client is a separate program: if you want to stay with it, it is still available from its own project, and the integration keeps a [`legacy` branch](https://github.com/v1k70rk4/HASS.Agent.NET10-Integration/tree/legacy) for it. Thinking about switching? See [Coming from HASS.Agent](docs/getting-started/migrating.md).
 
-> **Stable:** [10.14.1](https://github.com/v1k70rk4/HASS.Agent.NET10/releases/latest) &nbsp;·&nbsp; [What changed](#what-changed) &nbsp;·&nbsp; [Full changelog](CHANGELOG.md)
+> [Windows fork releases](https://github.com/genio720/HASS.Agent.NET10/releases) · [Integration fork releases](https://github.com/genio720/HASS.Agent.NET10-Integration/releases)
+>
+> The tray and service check this fork on their configured channel. Private mode checks stable releases at startup, every 12 hours and on request. It sends no Home Assistant token or PC state to GitHub. A release notice does not establish installer trust. The original Authenticode publisher check remains in effect, so independent fork builds cannot currently be installed automatically.
 
 ---
 
@@ -50,16 +52,8 @@ If you download a published self-contained build, you do **not** need to install
 
 ### Quick Start
 
-1. Install the Home Assistant integration, [v1k70rk4/HASS.Agent.NET10-Integration](https://github.com/v1k70rk4/HASS.Agent.NET10-Integration). It is in the **Marketplace** (HACS in Home Assistant before 2026.11), so no custom repository is needed: open **Settings → Marketplace**, search for **HASS.Agent** (or use the button), download it and restart Home Assistant.
-
-   [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=v1k70rk4&repository=HASS.Agent.NET10-Integration&category=integration)
-2. Install the Windows app with winget:
-
-   ```powershell
-   winget install v1k70rk4.HASSAgentNET10
-   ```
-
-   Or download the signed installer from [Releases](https://github.com/v1k70rk4/HASS.Agent.NET10/releases) (see [Code Signing](#code-signing)), or [build from source](docs/development.md#build-from-source).
+1. Follow the [integration fork instructions](https://github.com/genio720/HASS.Agent.NET10-Integration/releases). Use a matching release tag for the fork.
+2. Download the Windows build from [this fork's releases](https://github.com/genio720/HASS.Agent.NET10/releases) when available, or [build from source](docs/development.md#build-from-source) on the feature branch. The upstream winget package installs the original client.
 3. Run the installer or start `HASS.Agent.NET10.exe` directly.
 4. Open the tray icon and go to settings.
 5. On the **MQTT** page, enable MQTT and enter your broker address and credentials. Whoever can log in to the broker can send this PC commands, so keep that login to yourself ([more](docs/connection/mqtt.md)).
@@ -75,7 +69,7 @@ The integration creates the Home Assistant entities from what the agent advertis
 
 ### Installer
 
-The setup package is built with [Inno Setup](https://jrsoftware.org/isinfo.php). It is also what winget installs and upgrades (`winget install v1k70rk4.HASSAgentNET10`, `winget upgrade v1k70rk4.HASSAgentNET10`). winget runs it without its wizard pages, showing only the progress, so the options below keep their defaults on a first install (start on login on, the rest off) and their earlier choices on an upgrade; add `--interactive` to go through the wizard. Options during install:
+The setup package is built with [Inno Setup](https://jrsoftware.org/isinfo.php). The installer offers these options.
 
 - **Desktop icon** (optional)
 - **Start automatically on login** (default: enabled, sets a registry Run key)

@@ -117,7 +117,7 @@ public class InstallerIdentityTests
 public class ReleaseAssetTests
 {
     private static AppUpdateService.GitHubReleaseAsset Asset(string name) =>
-        new(name, $"https://github.com/v1k70rk4/HASS.Agent.NET10/releases/download/v10.9.0/{name}");
+        new(name, $"https://github.com/genio720/HASS.Agent.NET10/releases/download/v10.9.0/{name}");
 
     [Fact]
     public void Installer_is_preferred_over_the_zip_and_the_signatures()

@@ -4151,7 +4151,9 @@ internal sealed class MainForm : Form
 
             if (!update.UpdateAvailable)
             {
-                MessageBox.Show(string.Format(S("About.NoUpdates"), update.LatestVersion), AppIdentity.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                var message = update.ReleaseUrl == AppUpdateService.ReleasesPage
+                    ? S("About.NoReleasesYet") : string.Format(S("About.NoUpdates"), update.LatestVersion);
+                MessageBox.Show(message, AppIdentity.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 

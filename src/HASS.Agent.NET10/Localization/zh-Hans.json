@@ -48,6 +48,7 @@
     "General.Log": "日志",
     "General.OpenFolder": "打开目录",
     "General.Language": "语言(language)",
+    "General.SystemLanguage": "使用 Windows 语言",
     "General.HaLanguage": "HA集成使用的语言",
     "General.NotConfiguredError": "未配置MQTT或HA API，应用无法发送数据。请配置MQTT或HA API连接。",
     "General.MqttDisabledWarning": "如果有MQTT服务器则建议开启并配置，以获得完整体验。",

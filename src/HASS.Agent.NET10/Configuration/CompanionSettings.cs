@@ -193,7 +193,7 @@ internal sealed class CompanionSettings
     /// </summary>
     public bool WebViewKeepLoaded { get; set; }
 
-    public string Language { get; set; } = DetectSystemLanguage();
+    public string Language { get; set; } = Localization.Strings.SystemLanguage;
 
     public string HaLanguage { get; set; } = "en";
 
@@ -446,7 +446,10 @@ internal sealed class CompanionSettings
         // Any well-formed language code stays: a language from a translator's own file is not
         // known to the service, which also loads these settings, and must not be lost there.
         // A language the app turns out not to have shows in English.
-        Language = NormalizeLanguage(Language);
+        if (Language != Localization.Strings.SystemLanguage)
+        {
+            Language = NormalizeLanguage(Language);
+        }
         HaLanguage = NormalizeLanguage(HaLanguage);
         NotificationStyle = NotificationStyles.Normalize(NotificationStyle);
         CustomNotificationName = CustomNotificationName.Trim();

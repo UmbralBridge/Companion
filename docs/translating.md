@@ -5,7 +5,9 @@ description: How to translate HASS.Agent .NET10 into a new language, try it in t
 
 # Translating the app
 
-The texts of the Windows app are in one JSON file per language, under [`src/HASS.Agent.NET10/Localization`](https://github.com/v1k70rk4/HASS.Agent.NET10/tree/main/src/HASS.Agent.NET10/Localization): `en.json` is English, `hu.json` Hungarian, `de.json` German, `zh-Hans.json` Simplified Chinese, `ru.json` Russian, `it.json` Italian. A new language is a new file next to them; nothing else in the code has to change. The app lists it on the General page under **UI language** (and **HA entity language**), and picks it by itself on a Windows set to one of its languages.
+Each language has a JSON file in `src/HASS.Agent.NET10/Localization`. The built-in files cover English (`en`), Spanish (`es`), Hungarian (`hu`), German (`de`), Simplified Chinese (`zh-Hans`), Russian (`ru`) and Italian (`it`). Add a file alongside them to make a language available in both lists on the General page.
+
+New installations use **Use Windows language** under **General → UI language**. The app checks the Windows display language on startup and falls back to English when there is no match. To override it, choose a language, save and restart the app. Existing installations keep their saved selection. **HA entity language** is independent and defaults to English.
 
 ## The file
 

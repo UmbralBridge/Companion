@@ -48,6 +48,7 @@
     "General.Log": "Napló",
     "General.OpenFolder": "Mappa megnyitása",
     "General.Language": "Program nyelv",
+    "General.SystemLanguage": "A Windows nyelve",
     "General.HaLanguage": "HA entitás nyelv",
     "General.NotConfiguredError": "Sem az MQTT, sem a HA API nincs beállítva! Az alkalmazás jelenleg nem szolgáltat adatot! Állíts be egy MQTT vagy HA API kapcsolatot.",
     "General.MqttDisabledWarning": "Az MQTT nincs beállítva. Ha van MQTT brokered, érdemes azt is bekapcsolni.",

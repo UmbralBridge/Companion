@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+using HASS.Agent.Companion.Configuration;
 using HASS.Agent.Companion.Localization;
 
 namespace HASS.Agent.Companion.Tests;
@@ -99,6 +100,37 @@ public sealed class LocalizationTests : IDisposable
         var english = TextsOf("lang.en.json");
         Assert.Equal(JsonValueKind.Array, todo.ValueKind);
         Assert.All(todo.EnumerateArray(), item => Assert.Contains(item.GetString() ?? string.Empty, english.Keys));
+    }
+
+    [Fact]
+    public void The_default_tracks_windows_after_saving_but_manual_choices_stay_put()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            var settings = new CompanionSettings();
+            settings.Normalize();
+            Assert.Equal(Strings.SystemLanguage, settings.Language);
+            foreach (var choice in new[] { Strings.SystemLanguage, "es", "en" })
+            {
+                settings.Language = choice;
+                var saved = JsonSerializer.Serialize(settings);
+                foreach (var (culture, expected) in new[] { ("es-CL", "es"), ("es-ES", "es"), ("en-US", "en"), ("ja-JP", "en") })
+                {
+                    CultureInfo.CurrentUICulture = new CultureInfo(culture);
+                    var loaded = JsonSerializer.Deserialize<CompanionSettings>(saved)!;
+                    loaded.Normalize();
+                    Strings.Language = loaded.Language;
+                    Assert.Equal(choice == Strings.SystemLanguage ? expected : choice, Strings.Language);
+                    Assert.Equal(Strings.Language == "es" ? "Guardar" : "Save", Strings.Get("Btn.Save"));
+                    Assert.Equal("en", loaded.HaLanguage);
+                }
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]

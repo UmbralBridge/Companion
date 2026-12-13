@@ -20,6 +20,7 @@ internal static partial class Strings
     internal sealed record LanguagePack(string Code, string Name, IReadOnlyList<string> Cultures, IReadOnlyDictionary<string, string> Texts);
 
     internal const string English = "en";
+    internal const string SystemLanguage = "system";
     private const string ResourcePrefix = "lang.";
     private const int MaxUserFiles = 20;
     private const long MaxFileBytes = 1024 * 1024;
@@ -33,7 +34,7 @@ internal static partial class Strings
     public static string Language
     {
         get => _language;
-        set => _language = Known(value);
+        set => _language = value == SystemLanguage ? LanguageForCulture(CultureInfo.CurrentUICulture) : Known(value);
     }
 
     public static string HaLanguage

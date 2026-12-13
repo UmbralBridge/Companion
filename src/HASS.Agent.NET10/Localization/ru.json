@@ -149,6 +149,7 @@
     "General.Log": "Журнал",
     "General.OpenFolder": "Открыть папку",
     "General.Language": "Язык интерфейса",
+    "General.SystemLanguage": "Язык Windows",
     "General.HaLanguage": "Язык сущностей HA",
     "General.NotConfiguredError": "Ни MQTT, ни HA API не настроены, поэтому приложение не передаёт данные. Настройте подключение через MQTT или HA API.",
     "General.MqttDisabledWarning": "MQTT не настроен. Если у вас есть MQTT-брокер, рекомендуется включить подключение к нему.",

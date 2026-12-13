@@ -471,13 +471,15 @@ internal sealed class MainForm : Form
             Text = S("General.Language"), Location = Pt(20, y + 4),
             Size = Sz(160, 22), ForeColor = TextBody
         });
+        // Only the interface follows Windows. The names sent to HA have their own setting.
+        _langCombo.Items.Add(S("General.SystemLanguage"));
         foreach (var lang in Strings.AvailableLanguages)
         {
             _langCombo.Items.Add(Strings.GetDisplayName(lang));
             _haLangCombo.Items.Add(Strings.GetDisplayName(lang));
         }
         _langCombo.Location = Pt(188, y);
-        _langCombo.Size = Sz(180, 28);
+        _langCombo.Size = Sz(210, 28);
         card1.Controls.Add(_langCombo);
         y += 34;
 
@@ -3673,7 +3675,7 @@ internal sealed class MainForm : Form
         _dangerZoneCheck.Checked = _settings.DangerZoneEnabled;
 
         var langIdx = Strings.AvailableLanguages.ToList().IndexOf(_settings.Language);
-        _langCombo.SelectedIndex = langIdx >= 0 ? langIdx : 0;
+        _langCombo.SelectedIndex = _settings.Language == Strings.SystemLanguage ? 0 : Math.Max(0, langIdx) + 1;
         var haLangIdx = Strings.AvailableLanguages.ToList().IndexOf(_settings.HaLanguage);
         _haLangCombo.SelectedIndex = haLangIdx >= 0 ? haLangIdx : 0;
 
@@ -4200,7 +4202,9 @@ internal sealed class MainForm : Form
         _settings.ShowStartupNotification = _showStartup.Checked;
         _settings.DangerZoneEnabled = _dangerZoneCheck.Checked;
 
-        var selectedLang = Strings.AvailableLanguages[_langCombo.SelectedIndex >= 0 ? _langCombo.SelectedIndex : 0];
+        var selectedLang = _langCombo.SelectedIndex > 0
+            ? Strings.AvailableLanguages[_langCombo.SelectedIndex - 1]
+            : Strings.SystemLanguage;
         var selectedHaLang = Strings.AvailableLanguages[_haLangCombo.SelectedIndex >= 0 ? _haLangCombo.SelectedIndex : 0];
         var langChanged = _settings.Language != selectedLang;
         _settings.Language = selectedLang;

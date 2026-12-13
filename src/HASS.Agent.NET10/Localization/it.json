@@ -48,6 +48,7 @@
     "General.Log": "Log",
     "General.OpenFolder": "Apri cartella",
     "General.Language": "Lingua interfaccia",
+    "General.SystemLanguage": "Usa la lingua di Windows",
     "General.HaLanguage": "Lingua entità HA",
     "General.NotConfiguredError": "Né MQTT né HA API sono configurati: l'applicazione non sta inviando dati. Configura una connessione MQTT o HA API.",
     "General.MqttDisabledWarning": "MQTT non è configurato. Se hai un broker MQTT, valuta di attivarlo.",

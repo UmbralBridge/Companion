@@ -23,6 +23,12 @@ dotnet $tool check-key
 
 Back up the encrypted key and keep the passphrase separately. Record the public key fingerprint independently. Commit only `src/HASS.Agent.NET10/Security/ForkPublicKey.txt` from initialization. An empty public key blocks both release builds in CI and automatic installation. Earlier installations without this key need an initial trusted installation.
 
+Initialization reads the encrypted file back and verifies a random challenge before writing the public key. To test recovery, restore a separate copy outside the checkout and run the following command from the repository root. Enter the passphrase only at the interactive prompt. This check does not change either key or sign a release.
+
+```powershell
+dotnet $tool check-backup "E:\Signing\restored-hass-agent.p8"
+```
+
 ## Publish
 
 1. Review code, dependencies and workflow changes. Protect the release tags and require MFA. Set the project version, commit and create a matching tag such as `v10.15.0-beta.1` on the fork branch. Use a fresh tag for each build. Keep main unchanged.

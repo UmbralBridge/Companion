@@ -26,7 +26,9 @@ static int Run(string[] args)
         for (var i = 0; i < passphrase.Length; ++i) passphrase[i] = (char)('!' + passphrase[i] % 90);
         try
         {
-            using var restored = ImportSecret(passphrase, ExportSecret(ephemeral, passphrase));
+            var backup = ExportSecret(ephemeral, passphrase);
+            CheckBackup(backup, passphrase, Public(ephemeral));
+            using var restored = ImportSecret(passphrase, backup);
             using var verifier = ForkRelease.ImportVerifier(ephemeral.ExportMLDsaPublicKey());
             var data = "ML-DSA-87 release signer self-test"u8.ToArray();
             var signature = restored.SignData(data);
@@ -48,6 +50,16 @@ static int Run(string[] args)
             using var verifier = ForkRelease.ImportVerifier(bytes);
         }
         Console.WriteLine("Public key fingerprint (SHA-384) " + Convert.ToHexString(SHA384.HashData(bytes)));
+    }
+    else if (args is ["check-backup", var backup])
+    {
+        var expected = File.ReadAllText(pin).Trim();
+        if (expected.Length == 0) throw new InvalidOperationException("No public key configured.");
+        var encrypted = File.ReadAllBytes(OutsideRepository(backup));
+        var password = Password("Backup passphrase");
+        try { CheckBackup(encrypted, password, expected); }
+        finally { Array.Clear(password); }
+        Console.WriteLine("Backup verified against the configured public key.");
     }
     else if (args is ["verify", var version, var directory])
     {
@@ -77,8 +89,14 @@ static int Run(string[] args)
             }
             finally { Array.Clear(repeat); }
             var encrypted = ExportSecret(key, password);
-            using (var output = File.Open(OutsideRepository(secret), FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var output = File.Open(OutsideRepository(secret), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+            {
                 output.Write(encrypted);
+                output.Flush(flushToDisk: true);
+                output.Position = 0;
+                output.ReadExactly(encrypted);
+                CheckBackup(encrypted, password, Public(key));
+            }
             File.WriteAllText(pin, Public(key) + Environment.NewLine);
             Console.WriteLine("Back up the encrypted key offline. Commit only the public key.");
         }
@@ -126,10 +144,20 @@ static int Run(string[] args)
     }
     else
     {
-        Console.Error.WriteLine("Usage: self-test | init <external-key-path> | check-key | verify <tag> <folder> | sign <external-key-path> <tag> <folder> <cosign.exe>");
+        Console.Error.WriteLine("Usage: self-test | init <external-key-path> | check-key | check-backup <external-key-path> | verify <tag> <folder> | sign <external-key-path> <tag> <folder> <cosign.exe>");
         return 1;
     }
     return 0;
+}
+
+static void CheckBackup(byte[] encrypted, char[] password, string expected)
+{
+    using var verifier = ForkRelease.ImportVerifier(Convert.FromBase64String(expected));
+    using var restored = ImportSecret(password, encrypted);
+    var challenge = RandomNumberGenerator.GetBytes(64);
+    if (restored.Algorithm != MLDsaAlgorithm.MLDsa87 || Public(restored) != expected
+        || !verifier.VerifyData(challenge, restored.SignData(challenge)))
+        throw new CryptographicException("Backup does not match the configured signing key.");
 }
 
 static string OutsideRepository(string path)

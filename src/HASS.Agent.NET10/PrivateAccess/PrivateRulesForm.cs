@@ -23,10 +23,15 @@ internal sealed class PrivateRulesForm : Form
         panel.Controls.Add(media);
         int Dp(int value) => (int)Math.Round(value * DeviceDpi / 96f);
         panel.Controls.Add(new Label { Text = Strings.Get("Private.RuleHint"), AutoSize = true, MaximumSize = new Size(Dp(590), 0) });
-        var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 4, Margin = new Padding(0, Dp(10), 0, Dp(10)) };
+        var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 5, Margin = new Padding(0, Dp(10), 0, Dp(6)) };
         panel.Controls.Add(grid);
         foreach (var title in new[] { "#", "Private.RuleName", "Private.RuleCondition", "Private.RulePattern" })
             grid.Controls.Add(new Label { Text = title == "#" ? title : Strings.Get(title), AutoSize = true });
+        grid.Controls.Add(new Label { AutoSize = true });
+        var help = new Label { AutoSize = true, MaximumSize = new Size(Dp(590), 0), MinimumSize = new Size(0, Dp(44)) };
+        panel.Controls.Add(help);
+        void Explain(int number, RuleKind condition) =>
+            help.Text = $"#{number} · " + Strings.Get("Private.Help" + condition);
         var rows = new List<(ComboBox Kind, TextBox Pattern, TextBox Name)>();
         foreach (var rule in current.Slots)
         {
@@ -35,11 +40,36 @@ internal sealed class PrivateRulesForm : Form
             var kind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Dp(208), AccessibleName = Strings.Get("Private.RuleCondition") };
             foreach (var item in Enum.GetValues<RuleKind>()) kind.Items.Add(Strings.Get("Private.Rule" + item));
             var pattern = new TextBox { Width = Dp(165), AccessibleName = Strings.Get("Private.RulePattern"), MaxLength = 128, Text = rule.Text };
-            kind.SelectedIndexChanged += (_, _) => pattern.Enabled = (RuleKind)kind.SelectedIndex is not (RuleKind.Off or RuleKind.Playing);
+            int number = rows.Count + 1;
+            var browse = new Button { Text = "…", Width = Dp(32), Height = pattern.Height,
+                AccessibleName = Strings.Get("Private.BrowseApp") };
+            browse.Click += (_, _) =>
+            {
+                using var dialog = new OpenFileDialog { Title = Strings.Get("Private.BrowseApp"),
+                    Filter = "*.exe|*.exe", RestoreDirectory = true, AddToRecent = false };
+                if (dialog.ShowDialog(this) == DialogResult.OK) pattern.Text = dialog.SafeFileName;
+            };
+            kind.SelectedIndexChanged += (_, _) =>
+            {
+                var condition = (RuleKind)kind.SelectedIndex;
+                bool app = condition is RuleKind.Foreground or RuleKind.Running;
+                browse.Enabled = app;
+                pattern.Enabled = app || condition is RuleKind.Window or RuleKind.Media;
+                pattern.PlaceholderText = app ? "vlc.exe" : condition switch
+                {
+                    RuleKind.Window => "Firefox",
+                    RuleKind.Media => "S02E01",
+                    _ => ""
+                };
+                Explain(number, condition);
+            };
+            foreach (Control control in new Control[] { name, kind, pattern, browse })
+                control.Enter += (_, _) => Explain(number, (RuleKind)kind.SelectedIndex);
             kind.SelectedIndex = (int)rule.Kind;
             rows.Add((kind, pattern, name));
-            grid.Controls.AddRange([name, kind, pattern]);
+            grid.Controls.AddRange([name, kind, pattern, browse]);
         }
+        Explain(1, current.Slots[0].Kind);
         var save = new Button { Text = Strings.Get("Private.SaveRules"), AutoSize = true };
         save.Click += (_, _) =>
         {

@@ -30,6 +30,37 @@ internal sealed class PrivateProfile
         key.SetValue("CountMusic", music ? 1 : 0);
     }
 
+    private static readonly byte[] RulesEntropy = "HASS.Agent.NET10/private/rules/v1"u8.ToArray();
+
+    internal PrivateRules ReadRules()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(_path);
+        var value = key?.GetValue("RulesV1");
+        if (value is null) return PrivateRules.Default;
+        if (value is not byte[] blob) throw new InvalidDataException();
+        var clear = ProtectedData.Unprotect(blob, RulesEntropy, DataProtectionScope.CurrentUser);
+        try
+        {
+            var settings = JsonSerializer.Deserialize<PrivateRules>(clear);
+            if (settings?.Slots is not { Length: 4 } || settings.Slots.Any(rule =>
+                rule is null || !Enum.IsDefined(rule.Kind) || rule.Text is null || rule.Text.Length > 128))
+                throw new InvalidDataException();
+            return settings;
+        }
+        finally { CryptographicOperations.ZeroMemory(clear); }
+    }
+
+    internal void SaveRules(PrivateRules rules)
+    {
+        var clear = JsonSerializer.SerializeToUtf8Bytes(rules);
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(_path);
+            key.SetValue("RulesV1", ProtectedData.Protect(clear, RulesEntropy, DataProtectionScope.CurrentUser));
+        }
+        finally { CryptographicOperations.ZeroMemory(clear); }
+    }
+
     private sealed class SavedConnection
     {
         public required string Server { get; init; }

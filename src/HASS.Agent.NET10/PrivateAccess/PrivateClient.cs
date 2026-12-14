@@ -49,7 +49,7 @@ internal sealed class PrivateClient : IDisposable
 
     internal static int NextDelay(int seconds) => Math.Min(seconds * 2, 30);
 
-    public async Task RunAsync(string address, string credential, string code, Action<string> save, Action<bool> connected, Func<(bool Hold, bool Music, int Minutes)> settings, CancellationToken stop)
+    public async Task RunAsync(string address, string credential, string code, Action<string> save, Action<bool> connected, Func<(bool Hold, bool Music, int Minutes, PrivateRules Rules)> settings, CancellationToken stop)
     {
         var endpoint = Endpoint(address);
         using var power = new PowerSignals();
@@ -105,7 +105,7 @@ internal sealed class PrivateClient : IDisposable
     }
 
     private async Task ReportAsync(string device, PowerSignals power, MonitorPowerStateService monitor,
-        PcActivity activity, Func<(bool Hold, bool Music, int Minutes)> settings, Action connected, CancellationToken stop)
+        PcActivity activity, Func<(bool Hold, bool Music, int Minutes, PrivateRules Rules)> settings, Action connected, CancellationToken stop)
     {
         GlobalSystemMediaTransportControlsSessionManager? manager = null;
         try { manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); }
@@ -128,21 +128,22 @@ internal sealed class PrivateClient : IDisposable
                 }
                 catch (Exception) when (!timeout.IsCancellationRequested) { /* No title available. */ }
             }
-            var window = Unlocked() ? SystemMetricsService.ReadActiveWindow().Title : string.Empty;
+            var (title, process) = Unlocked() ? SystemMetricsService.ReadActiveWindow() : ("", "");
             var options = settings();
             var state = power.State;
             var locked = SystemMetricsService.ReadSessionLocked(strict: true);
             var unlocked = state == "awake" && locked == false;
+            var playing = unlocked ? PcActivity.Playing(manager, options.Music) : null;
             var usage = state == "awake"
                 ? activity.Classify(locked, SystemMetricsService.ReadIdleTimeSeconds(),
-                    PcActivity.Playing(manager, options.Music), Environment.TickCount64, options.Hold, options.Minutes)
+                    playing, Environment.TickCount64, options.Hold, options.Minutes)
                 : "unknown";
+            var report = options.Rules.Report(unlocked, process, title, media, playing);
             var reply = await CallAsync(new
             {
                 id = ++_id, type = "hass_agent/private", op = "report", device, unlocked,
                 activity = usage, power = state, display = monitor.State,
-                window = unlocked ? window : string.Empty,
-                media = unlocked ? media[..Math.Min(media.Length, 512)] : string.Empty
+                window = report.Window, media = report.Media, rules = report.Rules
             }, timeout.Token);
             connected();
             if (unlocked && power.State == "awake" && !stop.IsCancellationRequested && Unlocked())

@@ -101,11 +101,32 @@ internal sealed class PrivateForm : Form
         fields.Controls.Add(minutes);
         fields.Controls.Add(music);
         fields.Controls.Add(hold);
+        PrivateRules rules;
+        try { rules = _profile.ReadRules(); }
+        catch (Exception)
+        {
+            rules = PrivateRules.Default with { SendWindow = false, SendMedia = false };
+            reconnect = false;
+            _status.Text = Strings.Get("Private.StorageError");
+        }
+        var editRules = new Button { Text = Strings.Get("Private.Rules"), AutoSize = true };
+        editRules.Click += (_, _) =>
+        {
+            using var dialog = new PrivateRulesForm(rules);
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                _profile.SaveRules(dialog.Result);
+                rules = dialog.Result;
+            }
+            catch (Exception) { MessageBox.Show(this, Strings.Get("Private.StorageError"), Text); }
+        };
+        fields.Controls.Add(editRules);
         fields.Controls.Add(_connect);
         fields.Controls.Add(_status);
         AddUpdateCheck(fields);
         Controls.Add(fields);
-        (bool Hold, bool Music, int Minutes) Settings() => (hold.Checked, music.Checked, (int)minutes.Value);
+        (bool Hold, bool Music, int Minutes, PrivateRules Rules) Settings() => (hold.Checked, music.Checked, (int)minutes.Value, rules);
         _connect.Click += (_, _) => Connect(Settings);
         var tray = CreatePrivateTray();
         if (reconnect) Shown += (_, _) =>
@@ -287,7 +308,7 @@ internal sealed class PrivateForm : Form
         }
     }
 
-    private async void Connect(Func<(bool Hold, bool Music, int Minutes)> settings)
+    private async void Connect(Func<(bool Hold, bool Music, int Minutes, PrivateRules Rules)> settings)
     {
         if (_stop is not null)
         {

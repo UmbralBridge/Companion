@@ -23,9 +23,15 @@ Opening the app with a saved connection starts a connection attempt. Disconnect 
 
 The language, idle threshold and music setting persist per Windows account. The manual hold resets when the app closes. No private preference or credential is copied to the shared agent configuration.
 
-The local identifier is a random value stored under LocalAppData, protected with Windows DPAPI for the current user and bound to their SID, machine name and server URL. Switching accounts or changing the URL can require pairing again. Use one dedicated account per PC.
+## Privacy and local rules
 
-The owner can delegate window and media titles, play/pause and screen lock separately. A lock or failed session check stops sharing titles. The client checks every two seconds. It attempts to reconnect after a network interruption. The optional shared sensor exposes coarse activity and power states to Home Assistant users. The private tray menu only opens or exits the app. The service, MQTT, local HTTP server and remote update commands are disabled.
+Update the integration before Windows. The server derives the PC identifier from its device credential. Multiple PCs can use the same owner account.
+
+Open **Privacy and local rules**. By default, titles are sent to the private server while unlocked. Clear both title checkboxes to evaluate rules without sending titles. Saving applies to subsequent reports. Rules and title preferences are protected by Windows DPAPI per Windows user, independent of the connection.
+
+Configure up to four numbered rules. Match the foreground executable or a running process in the current session (for example, `vlc.exe`), match a case-insensitive substring of the active window or media title, or detect playback using the music preference. Each enabled rule sends only its boolean result when known and unlocked. Text and process names used as conditions stay local. The normal status report and any separately enabled titles still travel over WSS.
+
+In the card, review **Manage access** and **Automation permissions** before reusing a rule number. Permissions follow the number. Publishing results can disclose habits. Publishing titles or other fields can expose them to Home Assistant users and history. Enable only the results needed. A missing result is not a false result.
 
 ## Installing a stable update
 

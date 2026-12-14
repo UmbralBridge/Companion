@@ -1,11 +1,15 @@
 # Private access (preview)
 
-Start HASS.Agent normally. The private desktop is the only connection mode. Existing shortcuts with `--private` still work. Upgrade both projects together. Remove the legacy Windows service before upgrading and stop any other publisher that exposes the same PC. Existing Home Assistant history and retained MQTT messages are unaffected.
+Start HASS.Agent normally. The private desktop is the only connection mode. Existing shortcuts with `--private` still work. Windows beta 3 works with integration 10.15.0-beta.2. Remove the legacy Windows service before upgrading and stop any other publisher that exposes the same PC. Existing Home Assistant history and retained MQTT messages are unaffected.
 
-1. Enter your Home Assistant HTTPS origin, including the port if needed. Windows must trust its certificate. Choose **Save URL** to remember the address before pairing. This requires no connection or pairing code.
+1. Enter your Home Assistant HTTPS origin, including the port if needed. Windows must trust its certificate. Choose **Save settings** to remember the address before pairing. No code is stored.
 2. Sign in to Home Assistant with your usual account. Choose **Pair a PC** on your private card and enter your own one-time code within two minutes. No account token is needed.
-3. Select **Save and connect on startup** to keep this pairing and connect. Without saving, the credential lasts only for this session. Unpair the old entry before pairing again. A new pairing creates a new device ID, so check your automation references.
+3. To keep this pairing, select **Save and connect on startup**, choose **Save settings** and then **Connect**. Without saving, the credential lasts only for this session. Unpair the old entry before pairing again. A new pairing creates a new device ID, so check your automation references.
 4. Upgrade the integration first. Version 10.15.0-beta.1 does not support this device protocol. When migrating, unpair the old PC and revoke its old token in Home Assistant. Windows ignores legacy tokens and deletes the old profile when saving the new connection.
+
+## Saving settings
+
+**Save settings** applies the language, server, login startup, pairing preference, idle threshold, music option and beta channel together. Restart the app for a language change. You can save preferences without entering a server on a new installation. **Privacy and local rules** has its own Save button. The manual activity override applies immediately and resets on exit.
 
 ## Starting with Windows
 
@@ -19,7 +23,7 @@ If a saved connection cannot reach Home Assistant at login, the client retries a
 
 Remembering a connection is optional and off by default. Windows DPAPI protects the saved address and any paired device credential for the current Windows account. The client stores one connection under the user's private registry key. A saved credential is bound to the original HTTPS host and port. The client never saves the pairing code.
 
-Opening the app with a saved connection starts a connection attempt. Disconnect stops the current session. To prevent future automatic connections, disconnect and select **Forget saved connection** or clear the remember checkbox. Clearing the checkbox removes the credential locally and retains the URL. **Forget saved connection** removes both. To revoke the device credential and remove all grants, unpair on the owner’s card. Processes running as the same Windows user may be able to decrypt the credential.
+Opening the app with a saved connection starts a connection attempt. Disconnect stops the current session. To prevent future automatic connections, disconnect and select **Forget saved connection** or clear the remember checkbox and save settings. Clearing the checkbox removes the credential locally and retains the URL. **Forget saved connection** removes both. To revoke the device credential and remove all grants, unpair on the owner’s card. Processes running as the same Windows user may be able to decrypt the credential.
 
 The language, idle threshold and music setting persist per Windows account. The manual hold resets when the app closes. No private preference or credential is copied to the shared agent configuration.
 
@@ -35,7 +39,7 @@ In the card, review **Manage access** and **Automation permissions** before reus
 
 ## Choosing an update channel
 
-The app checks the fork at startup and every 12 hours. Stable releases are the default. Select **Include beta releases** to check immediately and include beta installers in future checks. This preference is saved per Windows account, independently of **Save URL**. Clearing it returns to stable checks without downgrading the installed version. The beta channel compares the most recent 100 release entries by version, skipping drafts, alpha and release candidate builds. Both channels require the same signed manifest and local installation confirmation. Select **Check for updates** to refresh manually. When a newer compatible installer is available, select **Download**. You can cancel the transfer. After the app verifies the signed manifest and installer, confirm the version at the PC to open the Windows setup wizard. Declining discards the download. The app closes when the wizard starts.
+The app checks the fork at startup and every 12 hours. Stable releases are the default. Select **Include beta releases** and choose **Save settings** to check immediately and include beta installers in future checks for this Windows user. Clearing it and saving returns to stable checks without downgrading the installed version. The beta channel compares the most recent 100 release entries by version, skipping drafts, alpha and release candidate builds. Both channels require the same signed manifest and local installation confirmation. Select **Check for updates** to refresh manually. When a newer compatible installer is available, select **Download**. You can cancel the transfer. After the app verifies the signed manifest and installer, confirm the version at the PC to open the Windows setup wizard. Declining discards the download. The app closes when the wizard starts.
 
 If the build lacks a trusted public key or Windows cannot verify ML-DSA-87, installation stays blocked. See [Windows release signing](../../FORK_SIGNING.md) for the first trusted installation.
 

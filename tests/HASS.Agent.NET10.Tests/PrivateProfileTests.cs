@@ -12,6 +12,59 @@ public sealed class PrivateProfileTests : IDisposable
     private readonly string _path = @"Software\HASS.Agent.NET10.Tests\" + Guid.NewGuid().ToString("N");
 
     [Fact]
+    public void MainSettingsSurviveRestartAndLeaveLocalRulesAlone()
+    {
+        var profile = new PrivateProfile(_path);
+        profile.SaveRules(PrivateRules.Default with { SendMedia = false });
+        var next = new PrivateProfile.Settings(Server, "es", true, true, 12, false, true);
+        var startup = false;
+        profile.SaveSettings(next, false, enabled => startup = enabled);
+        Assert.True(startup);
+        var loaded = new PrivateProfile(_path);
+        Assert.True(loaded.Remember);
+        Assert.False(loaded.HasCredential);
+        Assert.True(loaded.IncludeBetas);
+        Assert.Equal(Server, loaded.SavedServer);
+        Assert.Equal(new PrivateProfile.Preferences(12, false), loaded.ReadPreferences());
+        Assert.False(loaded.ReadRules().SendMedia);
+        using var key = Registry.CurrentUser.OpenSubKey(_path);
+        Assert.Equal("es", key!.GetValue("Language"));
+        Assert.Null(key.GetValue("Hold"));
+        Assert.Null(key.GetValue("Code"));
+    }
+
+    [Fact]
+    public void MainSettingsPreserveLegacyPairingAndRejectInvalidChangesBeforeStartup()
+    {
+        var profile = new PrivateProfile(_path);
+        profile.SaveConnection(Server, Token);
+        Assert.True(profile.Remember);
+        var next = new PrivateProfile.Settings(Server, "en", true, true, 25, false, true);
+        bool started = false;
+        Assert.Throws<InvalidOperationException>(() => profile.SaveSettings(
+            next with { Server = "https://other.example" }, false, value => started = value));
+        Assert.False(started);
+        Assert.Throws<IOException>(() => profile.SaveSettings(next, false, _ => throw new IOException()));
+        Assert.Equal(new PrivateProfile.Preferences(), profile.ReadPreferences());
+        profile.SaveSettings(next, false, value => started = value);
+        Assert.True(started);
+        Assert.Equal(Token, profile.TokenFor(Server));
+        profile.SaveSettings(next with { Remember = false }, true, _ => throw new IOException());
+        Assert.False(profile.Remember);
+        Assert.Null(profile.TokenFor(Server));
+        Assert.Equal(Server, profile.SavedServer);
+    }
+
+    [Fact]
+    public void CanEnableBetaUpdatesWithoutPairingOrEnteringAnAddress()
+    {
+        var profile = new PrivateProfile(_path);
+        profile.SaveSettings(new("https://", "es", false, false, 5, true, true), false, _ => throw new IOException());
+        Assert.True(profile.IncludeBetas);
+        Assert.Null(profile.SavedServer);
+    }
+
+    [Fact]
     public void BetaUpdatesAreOptInAndIndependentOfTheConnection()
     {
         var profile = new PrivateProfile(_path);

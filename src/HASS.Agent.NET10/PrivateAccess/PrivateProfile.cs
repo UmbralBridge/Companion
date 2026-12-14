@@ -16,6 +16,59 @@ internal sealed class PrivateProfile
 
     internal sealed record Preferences(int Minutes = 5, bool Music = true);
 
+    internal sealed record Settings(string Server, string Language, bool Startup, bool Remember,
+        int Minutes, bool Music, bool Betas);
+
+    internal bool Remember
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(_path);
+            return key?.GetValue("Remember") is int value ? value == 1 : HasCredential;
+        }
+    }
+
+    internal void SaveSettings(Settings settings, bool previousStartup, Action<bool> setStartup)
+    {
+        var address = settings.Server.Trim();
+        var current = Read();
+        if (current is not null || address is not ("" or "https://"))
+        {
+            var endpoint = PrivateClient.Endpoint(address);
+            if (current?.ProtectedToken is not null && PrivateClient.Endpoint(current.Server) != endpoint)
+                throw new InvalidOperationException("Forget the paired server before replacing it.");
+        }
+        else address = "";
+
+        using var key = Registry.CurrentUser.CreateSubKey(_path);
+        string[] names = [Connection, "ConnectionV1", "Language", "IdleMinutes", "CountMusic", "IncludeBetas", "Remember"];
+        var previous = names.ToDictionary(name => name, name => key.GetValue(name));
+        var changeStartup = previousStartup != settings.Startup;
+        if (changeStartup) setStartup(settings.Startup);
+        try
+        {
+            if (address.Length > 0)
+                Write(new SavedConnection { Server = address, ProtectedToken = settings.Remember ? current?.ProtectedToken : null });
+            key.SetValue("Language", settings.Language);
+            key.SetValue("Remember", settings.Remember ? 1 : 0);
+            SavePreferences(settings.Minutes, settings.Music);
+            IncludeBetas = settings.Betas;
+        }
+        catch
+        {
+            try
+            {
+                foreach (var (name, value) in previous)
+                {
+                    if (value is null) key.DeleteValue(name, false);
+                    else key.SetValue(name, value);
+                }
+            }
+            finally { if (changeStartup) setStartup(previousStartup); }
+            throw;
+        }
+    }
+
     internal bool IncludeBetas
     {
         get
@@ -161,5 +214,6 @@ internal sealed class PrivateProfile
         using var key = Registry.CurrentUser.OpenSubKey(_path, writable: true);
         key?.DeleteValue("ConnectionV1", throwOnMissingValue: false);
         key?.DeleteValue(Connection, throwOnMissingValue: false);
+        key?.DeleteValue("Remember", throwOnMissingValue: false);
     }
 }

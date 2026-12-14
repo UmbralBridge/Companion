@@ -113,6 +113,8 @@ internal sealed class PrivateClient : IDisposable
         catch (Exception) { /* Media access can be disabled in Windows. */ }
 
         var audio = new AudioPlayback();
+        var video = new VideoPlayback();
+        Task<(Dictionary<string, long>? Video, HashSet<int>? Audio)>? probe = null;
         while (!stop.IsCancellationRequested)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
@@ -136,15 +138,33 @@ internal sealed class PrivateClient : IDisposable
             var locked = SystemMetricsService.ReadSessionLocked(strict: true);
             var unlocked = state == "awake" && locked == false;
             var playing = unlocked ? PcActivity.Playing(manager, options.Music) : null;
-            if (unlocked && playing != true && options.Music && options.AudioFallback)
+            var needsProbe = unlocked && playing != true;
+            if (needsProbe)
             {
-                var sources = await Task.Run(AudioPlayback.ReadSources, timeout.Token).WaitAsync(timeout.Token);
+                var checkAudio = options.Music && options.AudioFallback;
+                // Never let a slow driver stall the reporting loop or queue more probes.
+                var ready = probe is null || probe.IsCompleted;
+                if (ready)
+                    probe = Task.Run(() => (VideoPlayback.ReadCounters(), checkAudio ? AudioPlayback.ReadSources() : null));
+                if (ready && probe is not null && await Task.WhenAny(probe, Task.Delay(800, timeout.Token)) == probe)
+                {
+                    var sample = await probe;
+                    var now = Environment.TickCount64;
+                    playing |= video.Sample(sample.Video, now);
+                    var sound = audio.Sample(sample.Audio, now);
+                    if (checkAudio) playing |= sound;
+                }
+                else playing = null;
                 state = power.State;
                 locked = SystemMetricsService.ReadSessionLocked(strict: true);
                 unlocked = state == "awake" && locked == false;
-                playing = unlocked ? playing | audio.Sample(sources, Environment.TickCount64) : null;
+                if (!unlocked) playing = null;
             }
-            else audio.Sample(null, Environment.TickCount64);
+            if (!unlocked || !needsProbe)
+            {
+                video.Reset();
+                audio.Sample(null, Environment.TickCount64);
+            }
             var usage = state == "awake"
                 ? activity.Classify(locked, SystemMetricsService.ReadIdleTimeSeconds(),
                     playing, Environment.TickCount64, options.Hold, options.Minutes)

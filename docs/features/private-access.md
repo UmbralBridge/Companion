@@ -31,7 +31,9 @@ The language, idle threshold and music setting persist per Windows account. The 
 
 ## Privacy and local rules
 
-Windows media sessions take priority. If a player does not publish playback status, enable **Count music as activity** and **Also detect sustained audio (experimental)**. The fallback is off by default. It checks output levels from the same process in the current Windows session over at least four seconds. It excludes system sounds and sends no audio, levels or process IDs. Calls and games can count as playback. Silent video and exclusive audio output may go undetected. This option does not provide titles or playback controls.
+Windows media sessions take priority. Otherwise the companion looks for two consecutive increases in the same GPU video decoder counter within the current Windows session. This takes about four seconds and works without audio. Background video and video calls can also count as playback. Software decoding and some GPU drivers may not expose a video counter.
+
+For other players, optionally enable **Count music as activity** and **Also detect sustained audio (experimental)**. Audio detection is off by default. It checks output levels from the same process over at least four seconds and excludes system sounds. Calls and games can also count as playback. Neither fallback sends audio, levels, GPU samples or process IDs to Home Assistant. They do not provide titles or playback controls.
 
 Update the integration before Windows. The server derives the PC identifier from its device credential. Multiple PCs can use the same owner account.
 

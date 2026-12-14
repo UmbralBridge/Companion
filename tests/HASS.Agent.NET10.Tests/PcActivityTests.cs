@@ -6,6 +6,38 @@ namespace HASS.Agent.Companion.Tests;
 public class PcActivityTests
 {
     [Fact]
+    public void SilentVideoSurvivesLongIdleAndPausingKeepsTheGracePeriod()
+    {
+        var video = new VideoPlayback();
+        var pc = new PcActivity();
+        string State(long time, long ticks) => pc.Classify(false, 7200,
+            false | video.Sample(new() { ["decoder"] = ticks }, time), time);
+        Assert.Equal("unknown", State(0, 10));
+        Assert.Equal("unknown", State(2000, 20));
+        Assert.Equal("playing", State(4000, 30));
+        Assert.Equal("grace", State(6000, 30));
+        for (long time = 8000; time < 124000; time += 2000)
+            Assert.Equal("grace", State(time, 30));
+        Assert.Equal("idle", State(124000, 30));
+    }
+
+    [Fact]
+    public void UnrelatedDecodersAndCounterResetsDoNotProvePlayback()
+    {
+        var video = new VideoPlayback();
+        Assert.False(video.Sample(null, 0));
+        Assert.Null(video.Sample(new() { ["a"] = 100, ["b"] = 20 }, 2000));
+        Assert.Null(video.Sample(new() { ["a"] = 120, ["b"] = 20 }, 4000));
+        Assert.Null(video.Sample(new() { ["a"] = 120, ["b"] = 30 }, 6000));
+        Assert.False(video.Sample(new() { ["b"] = 10 }, 8000));
+        video.Reset();
+        Assert.Null(video.Sample(new() { ["b"] = 40 }, 10000));
+        Assert.Null(video.Sample(new() { ["b"] = 50 }, 12000));
+        Assert.Null(video.Sample(new() { ["b"] = 60 }, 24000));
+        Assert.False(video.Sample(new(), 26000));
+    }
+
+    [Fact]
     public void AudioFallbackRequiresSustainedSignalFromOneSource()
     {
         var audio = new AudioPlayback();

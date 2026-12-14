@@ -12,6 +12,41 @@ public sealed class PrivateProfileTests : IDisposable
     private readonly string _path = @"Software\HASS.Agent.NET10.Tests\" + Guid.NewGuid().ToString("N");
 
     [Fact]
+    public void UrlSurvivesRestartWithoutPairingOrAutoConnect()
+    {
+        new PrivateProfile(_path).SaveServer(Server);
+        var loaded = new PrivateProfile(_path);
+        Assert.Equal(Server, loaded.SavedServer);
+        Assert.False(loaded.HasCredential);
+        Assert.Null(loaded.TokenFor(Server));
+        using var key = Registry.CurrentUser.OpenSubKey(_path);
+        var bytes = Assert.IsType<byte[]>(key!.GetValue("ConnectionV2"));
+        Assert.DoesNotContain(Server, Encoding.UTF8.GetString(bytes));
+        Assert.Throws<ArgumentException>(() => loaded.SaveServer("http://example.org"));
+        Assert.Equal(Server, loaded.SavedServer);
+        loaded.Forget();
+        Assert.Null(loaded.SavedServer);
+    }
+
+    [Fact]
+    public void SavedAddressCannotTransferOrSilentlyDiscardAPairing()
+    {
+        var profile = new PrivateProfile(_path);
+        profile.SaveServer(Server);
+        profile.SaveConnection(Server, Token);
+        profile.SaveServer(Server + "/");
+        Assert.True(profile.HasCredential);
+        Assert.Throws<InvalidOperationException>(() => profile.SaveServer("https://other.example"));
+        Assert.Equal(Token, profile.TokenFor(Server));
+        profile.ForgetCredential();
+        Assert.False(profile.HasCredential);
+        Assert.Equal(Server + "/", profile.SavedServer);
+        Assert.Null(profile.TokenFor(Server));
+        profile.SaveServer("https://other.example");
+        Assert.Equal("https://other.example", profile.SavedServer);
+    }
+
+    [Fact]
     public void NeverLoadALegacyAccountTokenAsADeviceCredential()
     {
         using var key = Registry.CurrentUser.CreateSubKey(_path);

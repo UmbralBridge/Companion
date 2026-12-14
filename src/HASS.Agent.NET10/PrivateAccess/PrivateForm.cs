@@ -8,6 +8,7 @@ namespace HASS.Agent.Companion.PrivateAccess;
 internal sealed class PrivateForm : Form
 {
     private readonly TextBox _server = new() { Text = "https://", Dock = DockStyle.Top };
+    private readonly Button _saveUrl = new() { Text = Strings.Get("Private.SaveUrl"), AutoSize = true };
     private readonly TextBox _code = new() { UseSystemPasswordChar = true, Dock = DockStyle.Top };
     private readonly Button _connect = new() { Text = Strings.Get("Private.Connect"), AutoSize = true };
     private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(430, 0), Text = Strings.Get("Private.Hint") };
@@ -44,7 +45,17 @@ internal sealed class PrivateForm : Form
         foreach (var (name, field) in new[] { ("Server", _server), ("Code", _code) })
         {
             fields.Controls.Add(new Label { Text = Strings.Get("Private." + name), AutoSize = true });
-            fields.Controls.Add(field);
+            if (field == _server)
+            {
+                var row = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Top, ColumnCount = 2 };
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                row.Controls.Add(_server);
+                row.Controls.Add(_saveUrl);
+                fields.Controls.Add(row);
+                _saveUrl.Click += (_, _) => SaveUrl();
+            }
+            else fields.Controls.Add(field);
         }
         var startup = new CheckBox { Text = Strings.Get("General.AutoStart"), AutoSize = true };
         try { startup.Checked = StartupManager.IsEnabled(); }
@@ -73,10 +84,14 @@ internal sealed class PrivateForm : Form
             minutes.Value = preferences.Minutes;
             if (_profile.SavedServer is string saved)
             {
-                _savedServer = saved;
                 _server.Text = saved;
-                _remember.Checked = _forget.Enabled = reconnect = true;
-                _code.PlaceholderText = Strings.Get("Private.Saved");
+                _forget.Enabled = true;
+                if (_profile.HasCredential)
+                {
+                    _savedServer = saved;
+                    _remember.Checked = reconnect = true;
+                    UpdateCodeHint();
+                }
             }
         }
         catch (Exception)
@@ -95,7 +110,19 @@ internal sealed class PrivateForm : Form
         _server.TextChanged += (_, _) => UpdateCodeHint();
         _remember.CheckedChanged += (_, _) =>
         {
-            if (!_remember.Checked && _forget.Enabled) ForgetConnection();
+            if (_remember.Checked || _savedServer is null) return;
+            try
+            {
+                _profile.ForgetCredential();
+                _savedServer = null;
+                UpdateCodeHint();
+                _status.Text = Strings.Get("Private.CredentialRemoved");
+            }
+            catch (Exception)
+            {
+                _remember.Checked = true;
+                _status.Text = Strings.Get("Private.StorageError");
+            }
         };
         fields.Controls.Add(new Label { Text = Strings.Get("Private.Idle"), AutoSize = true });
         fields.Controls.Add(minutes);
@@ -129,11 +156,17 @@ internal sealed class PrivateForm : Form
         (bool Hold, bool Music, int Minutes, PrivateRules Rules) Settings() => (hold.Checked, music.Checked, (int)minutes.Value, rules);
         _connect.Click += (_, _) => Connect(Settings);
         var tray = CreatePrivateTray();
-        if (reconnect) Shown += (_, _) =>
+        if (login && tray is not null)
         {
-            if (login && tray is not null) Hide();
-            Connect(Settings);
-        };
+            ShowInTaskbar = false;
+            Opacity = 0;
+            Shown += (_, _) =>
+            {
+                Hide();
+                Opacity = 1;
+            };
+        }
+        if (reconnect) Shown += (_, _) => Connect(Settings);
         FormClosing += (_, _) => _stop?.Cancel();
     }
 
@@ -161,9 +194,30 @@ internal sealed class PrivateForm : Form
 
     private void RestoreWindow()
     {
+        ShowInTaskbar = true;
         Show();
         WindowState = FormWindowState.Normal;
         Activate();
+    }
+
+    private void SaveUrl()
+    {
+        var address = _server.Text.Trim();
+        try
+        {
+            _profile.SaveServer(address);
+            _server.Text = address;
+            _forget.Enabled = true;
+            if (_savedServer is not null) _savedServer = address;
+            UpdateCodeHint();
+            _status.Text = Strings.Get("Private.UrlSaved");
+        }
+        catch (Exception ex) when (ex is ArgumentException or UriFormatException)
+        {
+            _status.Text = Strings.Get("Private.UrlInvalid");
+        }
+        catch (InvalidOperationException) { _status.Text = Strings.Get("Private.UrlPaired"); }
+        catch (Exception) { _status.Text = Strings.Get("Private.StorageError"); }
     }
 
     private void UpdateCodeHint() =>
@@ -318,7 +372,7 @@ internal sealed class PrivateForm : Form
         using var stop = new CancellationTokenSource();
         _stop = stop;
         var hasSaved = _forget.Enabled;
-        _server.Enabled = _code.Enabled = _remember.Enabled = _forget.Enabled = false;
+        _saveUrl.Enabled = _server.Enabled = _code.Enabled = _remember.Enabled = _forget.Enabled = false;
         _connect.Text = Strings.Get("Private.Stop");
         _status.Text = Strings.Get("Private.Wait");
         try
@@ -355,7 +409,6 @@ internal sealed class PrivateForm : Form
         {
             if (!IsDisposed && !Disposing)
             {
-                if (!stop.IsCancellationRequested && !Visible) RestoreWindow();
                 _status.Text = Strings.Get(stop.IsCancellationRequested ? "Private.Hint" : "Private.Error");
             }
         }
@@ -364,7 +417,7 @@ internal sealed class PrivateForm : Form
             _stop = null;
             if (!IsDisposed)
             {
-                _server.Enabled = _code.Enabled = _remember.Enabled = true;
+                _saveUrl.Enabled = _server.Enabled = _code.Enabled = _remember.Enabled = true;
                 _forget.Enabled = hasSaved;
                 UpdateCodeHint();
                 _connect.Text = Strings.Get("Private.Connect");

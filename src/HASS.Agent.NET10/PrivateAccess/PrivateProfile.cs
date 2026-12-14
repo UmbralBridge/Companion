@@ -64,7 +64,7 @@ internal sealed class PrivateProfile
     private sealed class SavedConnection
     {
         public required string Server { get; init; }
-        public required byte[] ProtectedToken { get; init; }
+        public byte[]? ProtectedToken { get; init; }
     }
 
     private static byte[] Entropy(Uri endpoint) =>
@@ -86,6 +86,36 @@ internal sealed class PrivateProfile
 
     internal string? SavedServer => Read()?.Server;
 
+    internal bool HasCredential => Read()?.ProtectedToken is not null;
+
+    internal void SaveServer(string server)
+    {
+        var endpoint = PrivateClient.Endpoint(server);
+        var current = Read();
+        if (current?.ProtectedToken is not null && PrivateClient.Endpoint(current.Server) != endpoint)
+            throw new InvalidOperationException("Forget the paired server before replacing it.");
+        Write(new SavedConnection { Server = server, ProtectedToken = current?.ProtectedToken });
+    }
+
+    internal void ForgetCredential()
+    {
+        if (SavedServer is string server) Write(new SavedConnection { Server = server });
+    }
+
+    private void Write(SavedConnection saved)
+    {
+        var data = JsonSerializer.SerializeToUtf8Bytes(saved);
+        try
+        {
+            var blob = ProtectedData.Protect(data, "HASS.Agent.NET10/private/profile/v2"u8.ToArray(),
+                DataProtectionScope.CurrentUser);
+            using var key = Registry.CurrentUser.CreateSubKey(_path);
+            key.SetValue(Connection, blob, RegistryValueKind.Binary);
+            key.DeleteValue("ConnectionV1", throwOnMissingValue: false);
+        }
+        finally { CryptographicOperations.ZeroMemory(data); }
+    }
+
     internal void SaveConnection(string server, string token)
     {
         var endpoint = PrivateClient.Endpoint(server);
@@ -93,16 +123,11 @@ internal sealed class PrivateProfile
         var clear = Encoding.UTF8.GetBytes(token);
         try
         {
-            var saved = new SavedConnection
+            Write(new SavedConnection
             {
                 Server = server,
                 ProtectedToken = ProtectedData.Protect(clear, Entropy(endpoint), DataProtectionScope.CurrentUser)
-            };
-            var blob = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(saved),
-                "HASS.Agent.NET10/private/profile/v2"u8.ToArray(), DataProtectionScope.CurrentUser);
-            using var key = Registry.CurrentUser.CreateSubKey(_path);
-            key.SetValue(Connection, blob, RegistryValueKind.Binary);
-            key.DeleteValue("ConnectionV1", throwOnMissingValue: false);
+            });
         }
         finally { CryptographicOperations.ZeroMemory(clear); }
     }
@@ -111,7 +136,7 @@ internal sealed class PrivateProfile
     {
         var endpoint = PrivateClient.Endpoint(server);
         var saved = Read();
-        if (saved is null || PrivateClient.Endpoint(saved.Server) != endpoint) return null;
+        if (saved?.ProtectedToken is null || PrivateClient.Endpoint(saved.Server) != endpoint) return null;
         var clear = ProtectedData.Unprotect(saved.ProtectedToken, Entropy(endpoint), DataProtectionScope.CurrentUser);
         try { return Encoding.UTF8.GetString(clear); }
         finally { CryptographicOperations.ZeroMemory(clear); }

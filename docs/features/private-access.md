@@ -37,7 +37,13 @@ The language, idle threshold and music setting persist per Windows account. The 
 
 Native video takes priority over music. For music or when no native session is playing, the companion looks for two consecutive increases in the same GPU video decoder counter within the current Windows session. This takes about four seconds and works without audio. Background video and video calls can also count as playback. Software decoding and some GPU drivers may not expose a video counter.
 
-For other players, optionally enable **Also detect sustained audio (experimental)**. Audio detection is off by default. It checks output levels from the same process over at least four seconds and excludes system sounds. Calls and games can also count as playback. Neither fallback sends audio, levels, GPU samples or process IDs to Home Assistant. They do not provide titles or playback controls.
+For other players, optionally enable **Also detect sustained audio (experimental)**. Audio detection is off by default. It checks output levels from the same process over at least four seconds and excludes system sounds. Calls and games can also count as playback. Neither fallback sends audio, levels, GPU samples or process IDs to Home Assistant. Audio levels alone provide neither titles nor playback controls.
+
+### Player selection
+
+Playing sessions take priority. Among paused sessions, the companion prefers the foreground app, then recently playing sessions still present, then the current Windows session. The owner can target a specific player from the private card when multiple sessions are available. Titles from paused sessions can be reported when media title sharing is enabled. The session list is temporary and clears on lock or disconnect. Existing rules that match titles may match paused content. Use the playback result to check if it is playing.
+
+When a foreground app has sustained video decoding without a native session, the companion can target that window while it stays in front. The card can use its window caption when both title options allow it. GPU counters alone cannot distinguish a pause from the end of a clip. The app can remain listed as paused while its decoder stays open. A compatible integration offers separate permissions for `media_state`, `media_player` and `media_session_count`.
 
 Update the integration before Windows. The server derives the PC identifier from its device credential. Multiple PCs can use the same owner account.
 

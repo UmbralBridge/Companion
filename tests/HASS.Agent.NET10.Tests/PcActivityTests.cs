@@ -37,13 +37,13 @@ public class PcActivityTests
     [Fact]
     public void PausedSessionCannotStealForegroundVideoCommands()
     {
-        Assert.Equal(MediaTarget.Foreground, VideoControl.Select(false, true, true, true));
-        Assert.Equal(MediaTarget.Foreground, VideoControl.Select(false, true, true, false));
-        Assert.Equal(MediaTarget.None, VideoControl.Select(false, true, false, true));
-        Assert.Equal(MediaTarget.None, VideoControl.Select(false, true, false, null));
-        Assert.Equal(MediaTarget.Session, VideoControl.Select(false, true, false, false));
-        Assert.Equal(MediaTarget.Session, VideoControl.Select(true, true, false, true));
-        Assert.Equal(MediaTarget.Session, VideoControl.Select(true, true, true, true));
+        var paused = new Player("paused", "music", "music", false, true);
+        var video = new Player("foreground", "video", "video", true, true, Foreground: true);
+        var sessions = new MediaSessions();
+        Assert.Same(video, MediaSessions.Primary(sessions.Rank([paused, video]), true, true));
+        Assert.Null(MediaSessions.Primary([paused], true, true));
+        Assert.Null(MediaSessions.Primary([paused], true, false));
+        Assert.Same(paused, MediaSessions.Primary([paused], false, false));
     }
 
     [Fact]

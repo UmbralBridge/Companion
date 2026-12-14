@@ -9,11 +9,16 @@ internal sealed class VideoPlayback
     private Dictionary<string, long>? _previous;
     private HashSet<string> _advancing = [];
     private long _lastSample;
+    private HashSet<string> _sustained = [];
+
+    internal bool IsDecoding(VideoControl target) => target.Available &&
+        _sustained.Any(key => key.StartsWith($"pid_{target.ProcessId}_", StringComparison.OrdinalIgnoreCase));
 
     internal void Reset()
     {
         _previous = null;
         _advancing.Clear();
+        _sustained.Clear();
     }
 
     internal bool? Sample(Dictionary<string, long>? current, long now)
@@ -34,10 +39,10 @@ internal sealed class VideoPlayback
             else if (ticks > before)
                 advancing.Add(engine);
         }
-        var sustained = advancing.Overlaps(_advancing);
+        _sustained = advancing.Intersect(_advancing).ToHashSet();
         _advancing = advancing;
         _previous = current;
-        if (sustained) return true;
+        if (_sustained.Count > 0) return true;
         return pending || advancing.Count > 0 ? null : false;
     }
 

@@ -77,7 +77,8 @@ internal sealed class PrivateClient : IDisposable
                 var supportsNames = reply.TryGetProperty("supports_rule_names", out var flag) && flag.ValueKind == JsonValueKind.True;
                 var supportsControls = reply.TryGetProperty("supports_media_status", out var controls) && controls.ValueKind == JsonValueKind.True;
                 var supportsPlayback = reply.TryGetProperty("supports_playback", out var playbackFlag) && playbackFlag.ValueKind == JsonValueKind.True;
-                await ReportAsync(device, supportsNames, supportsControls, supportsPlayback, power, monitor, activity, settings, () =>
+                var supportsSessions = reply.TryGetProperty("supports_sessions", out var sessionsFlag) && sessionsFlag.ValueKind == JsonValueKind.True;
+                await ReportAsync(device, supportsNames, supportsControls, supportsPlayback, supportsSessions, power, monitor, activity, settings, () =>
                 {
                     delay = 2;
                     connected(true);
@@ -107,13 +108,14 @@ internal sealed class PrivateClient : IDisposable
         }
     }
 
-    private async Task ReportAsync(string device, bool supportsNames, bool supportsControls, bool supportsPlayback, PowerSignals power, MonitorPowerStateService monitor,
+    private async Task ReportAsync(string device, bool supportsNames, bool supportsControls, bool supportsPlayback, bool supportsSessions, PowerSignals power, MonitorPowerStateService monitor,
         PcActivity activity, Func<(bool Hold, bool Music, bool AudioFallback, int Minutes, PrivateRules Rules)> settings, Action connected, CancellationToken stop)
     {
         GlobalSystemMediaTransportControlsSessionManager? manager = null;
         try { manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); }
         catch (Exception) { /* Media access can be disabled in Windows. */ }
 
+        var sessions = new MediaSessions();
         var audio = new AudioPlayback();
         var video = new VideoPlayback();
         Task<(Dictionary<string, long>? Video, HashSet<int>? Audio)>? probe = null;
@@ -121,23 +123,16 @@ internal sealed class PrivateClient : IDisposable
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
             timeout.CancelAfter(TimeSpan.FromSeconds(6));
-            var (session, native, kind) = power.State == "awake" && Unlocked() ? PcActivity.ReadMedia(manager) : default;
-            var sessionPlaying = native == true;
-            var media = string.Empty;
-            if (sessionPlaying && session is not null && Unlocked())
-            {
-                try
-                {
-                    var properties = await session.TryGetMediaPropertiesAsync().AsTask(timeout.Token);
-                    media = properties.Title ?? string.Empty;
-                }
-                catch (Exception) when (!timeout.IsCancellationRequested) { /* No title available. */ }
-            }
-            var (title, process) = Unlocked() ? SystemMetricsService.ReadActiveWindow() : ("", "");
             var options = settings();
             var state = power.State;
             var locked = SystemMetricsService.ReadSessionLocked(strict: true);
             var unlocked = state == "awake" && locked == false;
+            var (title, process) = unlocked ? SystemMetricsService.ReadActiveWindow() : ("", "");
+            bool? native = null;
+            List<Player> players = unlocked ? sessions.Read(manager, process, out native) : [];
+            var sessionPlaying = native == true;
+            var kind = players.Where(p => p.Playing).OrderByDescending(p => p.Kind == "video")
+                .ThenByDescending(p => p.Kind != "music").FirstOrDefault()?.Kind;
             bool? decoding = false, audible = false;
             var needsProbe = unlocked && (!sessionPlaying || kind == "music");
             Dictionary<string, long>? decoders = null;
@@ -167,24 +162,42 @@ internal sealed class PrivateClient : IDisposable
                 video.Reset();
                 audio.Sample(null, Environment.TickCount64);
             }
-            var playback = unlocked ? PlaybackState.Resolve(native, kind, decoding, audible, options.Music) : default;
-            var playing = playback.Playing;
-            if (decoding == true && kind != "video")
+            var target = unlocked ? VideoControl.Foreground(decoders) : default;
+            if (target.Available)
             {
-                media = "";
-                session = null;
-                sessionPlaying = false;
+                (title, process) = SystemMetricsService.ReadActiveWindow();
+                if (VideoControl.Foreground(decoders) != target) target = default;
             }
+            sessions.AddDecoder(players, target, decoding == true ? video.IsDecoding(target) : decoding, process);
+            var ranked = sessions.Rank(players);
+            var listed = ranked.Take(16).ToArray();
+            var playback = unlocked ? PlaybackState.Resolve(native, kind ?? listed.FirstOrDefault()?.Kind, decoding, audible, options.Music) : default;
+            var playing = playback.Playing;
+            var selected = MediaSessions.Primary(listed, playing, decoding);
+            if (unlocked && Unlocked())
+            {
+                using var metadata = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+                metadata.CancelAfter(800);
+                await Task.WhenAll(listed.Where(p => p == selected || (supportsSessions && options.Rules.SendMedia))
+                    .Select(p => p.ReadTitleAsync(metadata.Token)));
+            }
+            state = power.State;
+            locked = SystemMetricsService.ReadSessionLocked(strict: true);
+            unlocked = unlocked && state == "awake" && locked == false;
+            if (!unlocked)
+            {
+                sessions.Clear();
+                selected = null;
+                playback = default;
+                playing = null;
+            }
+            var shareSessions = supportsSessions && unlocked;
+            var media = MediaSessions.Clip(selected?.Title ?? "", 512);
             var usage = state == "awake"
                 ? activity.Classify(locked, SystemMetricsService.ReadIdleTimeSeconds(),
                     playback, Environment.TickCount64, options.Hold, options.Minutes)
                 : "unknown";
             var report = options.Rules.Report(unlocked, process, title, media, playing);
-            var target = unlocked ? VideoControl.Foreground(decoders) : default;
-            var nativeToggle = false;
-            try { nativeToggle = unlocked && session?.GetPlaybackInfo()?.Controls.IsPlayPauseToggleEnabled == true; }
-            catch (Exception) { /* Session closed. */ }
-            var route = VideoControl.Select(sessionPlaying, nativeToggle, target.Available, playing);
             var reply = await CallAsync(new
             {
                 id = ++_id, type = "hass_agent/private", op = "report", device, unlocked,
@@ -194,7 +207,18 @@ internal sealed class PrivateClient : IDisposable
                 media_playing = supportsPlayback ? playing : null,
                 media_type = supportsPlayback ? playback.Type : null,
                 media_counts_as_activity = supportsPlayback ? playback.CountsAsActivity : null,
-                can_toggle = supportsControls ? (bool?)(route != MediaTarget.None) : null
+                media_state = shareSessions ? playing == true ? "playing" : playing is null ? "unknown" :
+                    selected is null ? "stopped" : "paused" : null,
+                media_player = shareSessions ? selected?.Name : null,
+                media_session_count = shareSessions ? (int?)ranked.Length : null,
+                media_selected = shareSessions ? selected?.Id : null,
+                media_sessions = shareSessions ? listed.Select(p => new
+                {
+                    id = p.Id, player = p.Name, kind = p.Kind, state = p.State, toggle = p.Toggle,
+                    title = options.Rules.SendMedia ? MediaSessions.Clip(p.Title, 160) : "",
+                    use_window = p.Decoder.Available && options.Rules.SendMedia && options.Rules.SendWindow
+                }).ToArray() : null,
+                can_toggle = supportsControls ? (bool?)(selected?.Toggle == true) : null
             }, timeout.Token);
             connected();
             if (unlocked && power.State == "awake" && !stop.IsCancellationRequested && Unlocked())
@@ -205,12 +229,9 @@ internal sealed class PrivateClient : IDisposable
                         LockWorkStation();
                         break;
                     case "play_pause":
-                        if (route == MediaTarget.Session && session is not null)
-                        {
-                            try { await session.TryTogglePlayPauseAsync().AsTask(timeout.Token); }
-                            catch (Exception) when (!timeout.IsCancellationRequested) { /* Player closed. */ }
-                        }
-                        else if (route == MediaTarget.Foreground) target.Toggle();
+                        var requested = reply.TryGetProperty("session_id", out var id) ? id.GetString() : selected?.Id;
+                        if (MediaSessions.Command(listed, requested) is { } player)
+                            await player.ToggleAsync(timeout.Token);
                         break;
                 }
             }

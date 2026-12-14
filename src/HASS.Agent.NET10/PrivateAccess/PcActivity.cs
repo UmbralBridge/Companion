@@ -1,5 +1,4 @@
 using Microsoft.Win32;
-using Windows.Media.Control;
 
 namespace HASS.Agent.Companion.PrivateAccess;
 
@@ -32,44 +31,6 @@ internal sealed class PcActivity
         if (idleSeconds < idleMinutes * 60L) return "active";
         if (_lastPlayback is long last && now - last < 120_000) return "grace";
         return idleSeconds is null || playing is null ? "unknown" : "idle";
-    }
-
-    internal static (GlobalSystemMediaTransportControlsSession? Session, bool? Playing, string? Type)
-        ReadMedia(GlobalSystemMediaTransportControlsSessionManager? manager)
-    {
-        if (manager is null) return default;
-        try
-        {
-            var current = manager.GetCurrentSession();
-            GlobalSystemMediaTransportControlsSession? active = null;
-            string? activeType = null;
-            bool? playing = false;
-            static string Kind(Windows.Media.MediaPlaybackType? type) => type switch
-            {
-                Windows.Media.MediaPlaybackType.Music => "music",
-                Windows.Media.MediaPlaybackType.Video => "video",
-                _ => "unknown"
-            };
-            var sessions = manager.GetSessions();
-            foreach (var session in current is null ? sessions.AsEnumerable() : sessions.Prepend(current).Distinct())
-            {
-                var info = session.GetPlaybackInfo();
-                if (info is null || info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Changing)
-                    playing = null;
-                else if (info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
-                {
-                    var type = Kind(info.PlaybackType);
-                    if (type == "video") return (session, true, type);
-                    if (active is null || (activeType == "music" && type != "music"))
-                        (active, activeType) = (session, type);
-                }
-            }
-            if (active is not null) return (active, true, activeType);
-            var paused = current?.GetPlaybackInfo();
-            return (current, playing, paused?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused
-                ? Kind(paused.PlaybackType) : null);
-        }
-        catch (Exception) { return default; }
     }
 }
 

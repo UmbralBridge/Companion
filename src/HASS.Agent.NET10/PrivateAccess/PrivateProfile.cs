@@ -1,0 +1,93 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32;
+
+namespace HASS.Agent.Companion.PrivateAccess;
+
+/// <summary>Per-user storage independent of machine-wide agent and service settings.</summary>
+internal sealed class PrivateProfile
+{
+    internal const string Path = @"Software\HASS.Agent.NET10\Private";
+    private const string Connection = "ConnectionV1";
+    private readonly string _path;
+
+    internal PrivateProfile(string path = Path) => _path = path;
+
+    internal sealed record Preferences(int Minutes = 5, bool Music = true);
+
+    internal Preferences ReadPreferences()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(_path);
+        return new Preferences(key?.GetValue("IdleMinutes") is int minutes and >= 1 and <= 240 ? minutes : 5,
+            key?.GetValue("CountMusic") is not 0);
+    }
+
+    internal void SavePreferences(int minutes, bool music)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(_path);
+        key.SetValue("IdleMinutes", Math.Clamp(minutes, 1, 240));
+        key.SetValue("CountMusic", music ? 1 : 0);
+    }
+
+    private sealed class SavedConnection
+    {
+        public required string Server { get; init; }
+        public required byte[] ProtectedToken { get; init; }
+    }
+
+    private static byte[] Entropy(Uri endpoint) =>
+        Encoding.UTF8.GetBytes($"HASS.Agent.NET10/private/token/v1|{Environment.MachineName}|{endpoint.AbsoluteUri}");
+
+    private SavedConnection? Read()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(_path);
+        if (key?.GetValue(Connection) is not byte[] blob) return null;
+        var data = ProtectedData.Unprotect(blob, "HASS.Agent.NET10/private/profile/v1"u8.ToArray(), DataProtectionScope.CurrentUser);
+        try
+        {
+            var saved = JsonSerializer.Deserialize<SavedConnection>(data) ?? throw new InvalidDataException();
+            _ = PrivateClient.Endpoint(saved.Server);
+            return saved;
+        }
+        finally { CryptographicOperations.ZeroMemory(data); }
+    }
+
+    internal string? SavedServer => Read()?.Server;
+
+    internal void SaveConnection(string server, string token)
+    {
+        var endpoint = PrivateClient.Endpoint(server);
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        var clear = Encoding.UTF8.GetBytes(token);
+        try
+        {
+            var saved = new SavedConnection
+            {
+                Server = server,
+                ProtectedToken = ProtectedData.Protect(clear, Entropy(endpoint), DataProtectionScope.CurrentUser)
+            };
+            var blob = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(saved),
+                "HASS.Agent.NET10/private/profile/v1"u8.ToArray(), DataProtectionScope.CurrentUser);
+            using var key = Registry.CurrentUser.CreateSubKey(_path);
+            key.SetValue(Connection, blob, RegistryValueKind.Binary);
+        }
+        finally { CryptographicOperations.ZeroMemory(clear); }
+    }
+
+    internal string? TokenFor(string server)
+    {
+        var endpoint = PrivateClient.Endpoint(server);
+        var saved = Read();
+        if (saved is null || PrivateClient.Endpoint(saved.Server) != endpoint) return null;
+        var clear = ProtectedData.Unprotect(saved.ProtectedToken, Entropy(endpoint), DataProtectionScope.CurrentUser);
+        try { return Encoding.UTF8.GetString(clear); }
+        finally { CryptographicOperations.ZeroMemory(clear); }
+    }
+
+    internal void Forget()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(_path, writable: true);
+        key?.DeleteValue(Connection, throwOnMissingValue: false);
+    }
+}

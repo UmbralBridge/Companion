@@ -12,6 +12,10 @@ internal sealed class PrivateForm : Form
     private readonly TextBox _code = new() { UseSystemPasswordChar = true, Dock = DockStyle.Top };
     private readonly Button _connect = new() { Text = Strings.Get("Private.Connect"), AutoSize = true };
     private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(430, 0), Text = Strings.Get("Private.Hint") };
+    private readonly PrivateProfile _profile = new();
+    private readonly CheckBox _remember = new() { Text = Strings.Get("Private.Remember"), AutoSize = true, MaximumSize = new Size(430, 0) };
+    private readonly Button _forget = new() { Text = Strings.Get("Private.Forget"), AutoSize = true, Enabled = false };
+    private string? _savedServer;
     private CancellationTokenSource? _stop;
 
     private const string LanguageKey = @"HKEY_CURRENT_USER\Software\HASS.Agent.NET10\Private";
@@ -43,9 +47,44 @@ internal sealed class PrivateForm : Form
             fields.Controls.Add(new Label { Text = Strings.Get("Private." + name), AutoSize = true });
             fields.Controls.Add(field);
         }
+        fields.Controls.Add(_remember);
+        fields.Controls.Add(_forget);
+        _forget.Click += (_, _) => ForgetConnection();
         var hold = new CheckBox { Text = Strings.Get("Private.Hold"), AutoSize = true };
         var music = new CheckBox { Text = Strings.Get("Private.Music"), AutoSize = true, Checked = true };
         var minutes = new NumericUpDown { Minimum = 1, Maximum = 240, Value = 5 };
+        bool reconnect = false;
+        try
+        {
+            var preferences = _profile.ReadPreferences();
+            music.Checked = preferences.Music;
+            minutes.Value = preferences.Minutes;
+            if (_profile.SavedServer is string saved)
+            {
+                _savedServer = saved;
+                _server.Text = saved;
+                _remember.Checked = _forget.Enabled = reconnect = true;
+                _token.PlaceholderText = Strings.Get("Private.Saved");
+            }
+        }
+        catch (Exception)
+        {
+            _forget.Enabled = true;
+            _status.Text = Strings.Get("Private.StorageError");
+        }
+
+        void SavePreferences(object? sender, EventArgs args)
+        {
+            try { _profile.SavePreferences((int)minutes.Value, music.Checked); }
+            catch (Exception) { _status.Text = Strings.Get("Private.StorageError"); }
+        }
+        minutes.ValueChanged += SavePreferences;
+        music.CheckedChanged += SavePreferences;
+        _server.TextChanged += (_, _) => UpdateTokenHint();
+        _remember.CheckedChanged += (_, _) =>
+        {
+            if (!_remember.Checked && _forget.Enabled) ForgetConnection();
+        };
         fields.Controls.Add(new Label { Text = Strings.Get("Private.Idle"), AutoSize = true });
         fields.Controls.Add(minutes);
         fields.Controls.Add(music);
@@ -54,8 +93,34 @@ internal sealed class PrivateForm : Form
         fields.Controls.Add(_status);
         AddUpdateCheck(fields);
         Controls.Add(fields);
-        _connect.Click += (_, _) => Connect(() => (hold.Checked, music.Checked, (int)minutes.Value));
+        (bool Hold, bool Music, int Minutes) Settings() => (hold.Checked, music.Checked, (int)minutes.Value);
+        _connect.Click += (_, _) => Connect(Settings);
+        if (reconnect) Shown += (_, _) => Connect(Settings);
         FormClosing += (_, _) => _stop?.Cancel();
+    }
+
+    private void UpdateTokenHint() =>
+        _token.PlaceholderText = _savedServer == _server.Text.Trim() ? Strings.Get("Private.Saved") : string.Empty;
+
+    private void ForgetConnection()
+    {
+        try
+        {
+            _profile.Forget();
+            _savedServer = null;
+            _forget.Enabled = false;
+            _remember.Checked = false;
+            _token.Clear();
+            _code.Clear();
+            _token.PlaceholderText = string.Empty;
+            _server.Text = "https://";
+            _status.Text = Strings.Get("Private.Forgotten");
+        }
+        catch (Exception)
+        {
+            _remember.Checked = true;
+            _status.Text = Strings.Get("Private.StorageError");
+        }
     }
 
     private void AddUpdateCheck(TableLayoutPanel fields)
@@ -96,16 +161,42 @@ internal sealed class PrivateForm : Form
         }
         using var stop = new CancellationTokenSource();
         _stop = stop;
-        _server.Enabled = _token.Enabled = _code.Enabled = false;
+        var hasSaved = _forget.Enabled;
+        _server.Enabled = _token.Enabled = _code.Enabled = _remember.Enabled = _forget.Enabled = false;
         _connect.Text = Strings.Get("Private.Stop");
         _status.Text = Strings.Get("Private.Wait");
         try
         {
             using var client = new PrivateClient();
-            var connection = client.RunAsync(_server.Text.Trim(), _token.Text.Trim(), _code.Text.Trim(),
-                online => _status.Text = Strings.Get(online ? "Private.Sharing" : "Private.Wait"), settings, stop.Token);
+            var server = _server.Text.Trim();
+            var token = _token.Text.Trim();
+            var code = _code.Text.Trim();
             _token.Clear();
             _code.Clear();
+            var save = _remember.Checked && token.Length > 0;
+            if (token.Length == 0 && _remember.Checked && code.Length == 0)
+                token = _profile.TokenFor(server) ?? string.Empty;
+            if (token.Length == 0) throw new InvalidOperationException();
+            var storageFailed = false;
+            void Report(bool online)
+            {
+                if (IsDisposed || stop.IsCancellationRequested) return;
+                if (online && save)
+                {
+                    save = false;
+                    try
+                    {
+                        _profile.SaveConnection(server, token);
+                        _savedServer = server;
+                        hasSaved = true;
+                    }
+                    catch (Exception) { storageFailed = true; }
+                }
+                _status.Text = Strings.Get(online ? "Private.Sharing" : "Private.Wait")
+                    + (storageFailed ? " " + Strings.Get("Private.StorageError") : string.Empty);
+            }
+            var connection = client.RunAsync(server, token, code, Report, settings, stop.Token);
+            code = string.Empty;
             await connection;
         }
         catch (Exception)
@@ -120,7 +211,9 @@ internal sealed class PrivateForm : Form
             _stop = null;
             if (!IsDisposed)
             {
-                _server.Enabled = _token.Enabled = _code.Enabled = true;
+                _server.Enabled = _token.Enabled = _code.Enabled = _remember.Enabled = true;
+                _forget.Enabled = hasSaved;
+                UpdateTokenHint();
                 _connect.Text = Strings.Get("Private.Connect");
             }
         }

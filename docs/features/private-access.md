@@ -9,6 +9,8 @@ Start HASS.Agent normally. The private desktop is the only connection mode. Exis
 
 ## Saving settings
 
+The connection status and the connect or disconnect button stay visible across all three tabs. Use **Connection** for pairing and saved credentials, **Preferences** for language, startup, activity and privacy rules, and **Updates** for version information and the beta channel.
+
 **Save settings** applies the language, server, login startup, pairing preference, idle threshold, music option and beta channel together. Restart the app for a language change. You can save preferences without entering a server on a new installation. **Privacy and local rules** has its own Save button. The manual activity override applies immediately and resets on exit.
 
 ## Starting with Windows

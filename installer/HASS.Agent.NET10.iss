@@ -1,5 +1,5 @@
 ﻿#ifndef MyAppVersion
-#define MyAppVersion "10.14.1"
+#define MyAppVersion "10.15.0-beta.1"
 #endif
 
 ; The file version resource takes numbers only: a pre-release ("10.9.0-beta.1") keeps its
@@ -12,7 +12,7 @@
 
 #define MyAppName "HASS.Agent .NET10"
 #define MyAppExeName "HASS.Agent.NET10.exe"
-#define MyAppPublisher "v1k70rk4"
+#define MyAppPublisher "genio720"
 
 [Setup]
 AppId={{8E71E6C1-B215-4C54-B8A5-A7172D7CF3D2}

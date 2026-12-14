@@ -44,20 +44,37 @@ internal sealed class PrivateClient : IDisposable
         return Convert.ToHexStringLower(ProtectedData.Unprotect(File.ReadAllBytes(path), entropy, DataProtectionScope.CurrentUser));
     }
 
-    public async Task RunAsync(string address, string token, string code, Action<bool> connected, Func<(bool Hold, bool Music, int Minutes)> settings, CancellationToken stop)
+    internal static bool CanRetry(Exception error, bool knownConnection, bool authenticating, bool stopped)
+    {
+        if (stopped || !knownConnection || authenticating ||
+            error is not (WebSocketException or OperationCanceledException)) return false;
+        for (Exception? cause = error; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is System.Security.Authentication.AuthenticationException or CryptographicException
+                || cause is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden })
+                return false;
+        }
+        return true;
+    }
+
+    internal static int NextDelay(int seconds) => Math.Min(seconds * 2, 30);
+
+    public async Task RunAsync(string address, string token, string code, bool savedConnection, Action<bool> connected, Func<(bool Hold, bool Music, int Minutes)> settings, CancellationToken stop)
     {
         var endpoint = Endpoint(address);
         var device = DeviceId(endpoint);
         using var power = new PowerSignals();
         using var monitor = new MonitorPowerStateService();
         var activity = new PcActivity();
-        var paired = false;
+        var paired = savedConnection && code.Length == 0;
         var delay = 2;
         while (!stop.IsCancellationRequested)
         {
+            var authenticating = false;
             try
             {
-                await ConnectAsync(endpoint, token, device, code, stop);
+                await ConnectAsync(endpoint, token, device, code, () => authenticating = true, stop);
+                authenticating = false;
                 code = string.Empty;
                 await ReportAsync(device, power, monitor, activity, settings, () =>
                 {
@@ -66,25 +83,26 @@ internal sealed class PrivateClient : IDisposable
                     connected(true);
                 }, stop);
             }
-            catch (Exception ex) when (paired && !stop.IsCancellationRequested &&
-                ex is WebSocketException or OperationCanceledException)
+            catch (Exception ex) when (CanRetry(ex, paired, authenticating, stop.IsCancellationRequested))
             {
                 connected(false);
                 _socket.Dispose();
                 _socket = new ClientWebSocket();
                 await Task.Delay(TimeSpan.FromSeconds(delay), stop);
-                delay = Math.Min(delay * 2, 30);
+                delay = NextDelay(delay);
             }
         }
     }
 
-    private async Task ConnectAsync(Uri endpoint, string token, string device, string code, CancellationToken stop)
+    private async Task ConnectAsync(Uri endpoint, string token, string device, string code, Action authenticating, CancellationToken stop)
     {
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(20));
             await _socket.ConnectAsync(endpoint, timeout.Token);
             await ReceiveAsync("auth_required", timeout.Token);
+            // An ambiguous login response must never trigger repeated token submissions.
+            authenticating();
             await SendAsync(new { type = "auth", access_token = token }, timeout.Token);
             await ReceiveAsync("auth_ok", timeout.Token);
             if (code.Length > 0)

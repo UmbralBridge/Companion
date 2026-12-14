@@ -7,6 +7,14 @@ Start HASS.Agent normally. The private desktop is the only connection mode. Exis
 3. Sign in to Home Assistant as yourself on a trusted device. Choose **Pair a PC** on the private card. Enter that code in Windows and connect. Never accept a code from someone else.
 4. Leave the pairing code blank on subsequent connections. To transfer ownership, unpair from the owner's card first.
 
+## Starting with Windows
+
+**Start automatically on login** registers the current executable for this Windows user. **Remember this connection and connect when the app starts** controls whether the client can connect without a prompt. With both options enabled, a login launch starts in the notification area. Older startup entries without the login argument open the window until you toggle the startup setting off and on.
+
+Minimize to hide the window. Double-click the tray icon or choose **Open** to restore it. Closing the window or selecting **Exit** ends the session. The private client runs only while that Windows user is signed in.
+
+If a saved connection cannot reach Home Assistant at login, the client retries after 2, 4, 8, 16 and then 30 seconds between attempts. **Disconnect** cancels the wait. The client stops on an authentication error or an interrupted token exchange and shows the window for review. Initial manual pairing attempts are never replayed.
+
 ## Saved connections and preferences
 
 Remembering a connection is optional and off by default. After the first successful report, Windows DPAPI protects the server address and token for the current Windows account. The client stores one connection under the user's private registry key. A saved token is bound to the original HTTPS host and port. The client never saves the pairing code or fills the token field with a stored secret.

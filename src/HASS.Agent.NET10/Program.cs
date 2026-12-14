@@ -96,6 +96,7 @@ internal static class Program
         {
             if (!args.Any(arg =>
                     string.Equals(arg, "--quiet", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(arg, StartupManager.LoginArgument, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(arg, "-ToastActivated", StringComparison.OrdinalIgnoreCase)))
             {
                 MessageBox.Show(
@@ -138,7 +139,7 @@ internal static class Program
         }
         try
         {
-            Application.Run(new PrivateAccess.PrivateForm());
+            Application.Run(new PrivateAccess.PrivateForm(args.Contains(StartupManager.LoginArgument, StringComparer.OrdinalIgnoreCase)));
         }
         finally
         {
@@ -147,7 +148,7 @@ internal static class Program
     }
 
     internal static bool IsPrivateLaunch(string[] args) => args.All(arg =>
-        arg.ToLowerInvariant() is "--private" or "--open-window" or "--quiet" or "--await-exit");
+        arg.ToLowerInvariant() is StartupManager.LoginArgument or "--private" or "--open-window" or "--quiet" or "--await-exit");
 
     internal static bool IsMaintenance(string[] args) =>
         args.Length > 0 && (args[0].ToLowerInvariant() is "--settings-access" or "--stop-service" or "--uninstall-service"

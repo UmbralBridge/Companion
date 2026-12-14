@@ -22,7 +22,7 @@ internal sealed class PrivateForm : Form
     internal static string PreferredLanguage =>
         Microsoft.Win32.Registry.GetValue(LanguageKey, "Language", null) as string ?? Strings.SystemLanguage;
 
-    public PrivateForm()
+    public PrivateForm(bool login = false)
     {
         Text = $"{AppIdentity.DisplayName} · {Strings.Get("Private.Title")}";
         AutoSize = true;
@@ -47,6 +47,19 @@ internal sealed class PrivateForm : Form
             fields.Controls.Add(new Label { Text = Strings.Get("Private." + name), AutoSize = true });
             fields.Controls.Add(field);
         }
+        var startup = new CheckBox { Text = Strings.Get("General.AutoStart"), AutoSize = true };
+        try { startup.Checked = StartupManager.IsEnabled(); }
+        catch (Exception) { startup.Enabled = false; _status.Text = Strings.Get("Private.StartupError"); }
+        startup.Click += (_, _) =>
+        {
+            try { StartupManager.SetEnabled(startup.Checked, privateLogin: true); }
+            catch (Exception)
+            {
+                startup.Checked = !startup.Checked;
+                MessageBox.Show(this, Strings.Get("Private.StartupError"), AppIdentity.DisplayName);
+            }
+        };
+        fields.Controls.Add(startup);
         fields.Controls.Add(_remember);
         fields.Controls.Add(_forget);
         _forget.Click += (_, _) => ForgetConnection();
@@ -95,8 +108,42 @@ internal sealed class PrivateForm : Form
         Controls.Add(fields);
         (bool Hold, bool Music, int Minutes) Settings() => (hold.Checked, music.Checked, (int)minutes.Value);
         _connect.Click += (_, _) => Connect(Settings);
-        if (reconnect) Shown += (_, _) => Connect(Settings);
+        var tray = CreatePrivateTray();
+        if (reconnect) Shown += (_, _) =>
+        {
+            if (login && tray is not null) Hide();
+            Connect(Settings);
+        };
         FormClosing += (_, _) => _stop?.Cancel();
+    }
+
+    private NotifyIcon? CreatePrivateTray()
+    {
+        var icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        if (icon is null) return null;
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(Strings.Get("Tray.Open"), null, (_, _) => RestoreWindow());
+        menu.Items.Add(Strings.Get("Tray.Exit"), null, (_, _) => Close());
+        var tray = new NotifyIcon { Icon = icon, Text = Text, ContextMenuStrip = menu, Visible = true };
+        tray.DoubleClick += (_, _) => RestoreWindow();
+        Resize += (_, _) =>
+        {
+            if (WindowState == FormWindowState.Minimized) Hide();
+        };
+        Disposed += (_, _) =>
+        {
+            tray.Dispose();
+            menu.Dispose();
+            icon.Dispose();
+        };
+        return tray;
+    }
+
+    private void RestoreWindow()
+    {
+        Show();
+        WindowState = FormWindowState.Normal;
+        Activate();
     }
 
     private void UpdateTokenHint() =>
@@ -174,7 +221,8 @@ internal sealed class PrivateForm : Form
             _token.Clear();
             _code.Clear();
             var save = _remember.Checked && token.Length > 0;
-            if (token.Length == 0 && _remember.Checked && code.Length == 0)
+            var savedConnection = token.Length == 0 && _remember.Checked && code.Length == 0;
+            if (savedConnection)
                 token = _profile.TokenFor(server) ?? string.Empty;
             if (token.Length == 0) throw new InvalidOperationException();
             var storageFailed = false;
@@ -192,17 +240,18 @@ internal sealed class PrivateForm : Form
                     }
                     catch (Exception) { storageFailed = true; }
                 }
-                _status.Text = Strings.Get(online ? "Private.Sharing" : "Private.Wait")
+                _status.Text = Strings.Get(online ? "Private.Sharing" : "Private.Retrying")
                     + (storageFailed ? " " + Strings.Get("Private.StorageError") : string.Empty);
             }
-            var connection = client.RunAsync(server, token, code, Report, settings, stop.Token);
+            var connection = client.RunAsync(server, token, code, savedConnection, Report, settings, stop.Token);
             code = string.Empty;
             await connection;
         }
         catch (Exception)
         {
-            if (!IsDisposed)
+            if (!IsDisposed && !Disposing)
             {
+                if (!stop.IsCancellationRequested && !Visible) RestoreWindow();
                 _status.Text = Strings.Get(stop.IsCancellationRequested ? "Private.Hint" : "Private.Error");
             }
         }

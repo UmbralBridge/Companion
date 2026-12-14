@@ -24,6 +24,8 @@
     "Private.Stop": "Desconectar",
     "Private.Sharing": "Se comparten los títulos de ventanas y contenido multimedia mientras la sesión está desbloqueada. El propietario y los usuarios autorizados pueden bloquear el PC y controlar la reproducción.",
     "Private.Error": "Error de conexión. Revisa el servidor, el token y la vinculación. Si ya vinculaste el PC, deja el código en blanco.",
+    "Private.StartupError": "No se pudo configurar el inicio automático. Revisa los permisos y si hay otra instalación de HASS.Agent.",
+    "Private.Retrying": "Sin conexión. Se reintentará automáticamente. Pulsa Desconectar para cancelar.",
     "Private.Wait": "Conectando…",
     "Private.Hint": "Usa solo un código que hayas generado tú. El propietario puede ver los títulos y conceder acceso a otras personas.",
     "Nav.General": "General",

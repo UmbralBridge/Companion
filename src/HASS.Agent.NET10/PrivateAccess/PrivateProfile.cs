@@ -14,10 +14,10 @@ internal sealed class PrivateProfile
 
     internal PrivateProfile(string path = Path) => _path = path;
 
-    internal sealed record Preferences(int Minutes = 5, bool Music = true);
+    internal sealed record Preferences(int Minutes = 5, bool Music = true, bool AudioFallback = false);
 
     internal sealed record Settings(string Server, string Language, bool Startup, bool Remember,
-        int Minutes, bool Music, bool Betas);
+        int Minutes, bool Music, bool Betas, bool AudioFallback = false);
 
     internal bool Remember
     {
@@ -41,7 +41,7 @@ internal sealed class PrivateProfile
         else address = "";
 
         using var key = Registry.CurrentUser.CreateSubKey(_path);
-        string[] names = [Connection, "ConnectionV1", "Language", "IdleMinutes", "CountMusic", "IncludeBetas", "Remember"];
+        string[] names = [Connection, "ConnectionV1", "Language", "IdleMinutes", "CountMusic", "AudioFallback", "IncludeBetas", "Remember"];
         var previous = names.ToDictionary(name => name, name => key.GetValue(name));
         var changeStartup = previousStartup != settings.Startup;
         if (changeStartup) setStartup(settings.Startup);
@@ -51,7 +51,7 @@ internal sealed class PrivateProfile
                 Write(new SavedConnection { Server = address, ProtectedToken = settings.Remember ? current?.ProtectedToken : null });
             key.SetValue("Language", settings.Language);
             key.SetValue("Remember", settings.Remember ? 1 : 0);
-            SavePreferences(settings.Minutes, settings.Music);
+            SavePreferences(settings.Minutes, settings.Music, settings.AudioFallback);
             IncludeBetas = settings.Betas;
         }
         catch
@@ -87,14 +87,15 @@ internal sealed class PrivateProfile
     {
         using var key = Registry.CurrentUser.OpenSubKey(_path);
         return new Preferences(key?.GetValue("IdleMinutes") is int minutes and >= 1 and <= 240 ? minutes : 5,
-            key?.GetValue("CountMusic") is not 0);
+            key?.GetValue("CountMusic") is not 0, key?.GetValue("AudioFallback") is 1);
     }
 
-    internal void SavePreferences(int minutes, bool music)
+    internal void SavePreferences(int minutes, bool music, bool audioFallback = false)
     {
         using var key = Registry.CurrentUser.CreateSubKey(_path);
         key.SetValue("IdleMinutes", Math.Clamp(minutes, 1, 240));
         key.SetValue("CountMusic", music ? 1 : 0);
+        key.SetValue("AudioFallback", audioFallback ? 1 : 0);
     }
 
     private static readonly byte[] RulesEntropy = "HASS.Agent.NET10/private/rules/v1"u8.ToArray();

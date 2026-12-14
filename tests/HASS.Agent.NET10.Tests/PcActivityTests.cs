@@ -6,6 +6,21 @@ namespace HASS.Agent.Companion.Tests;
 public class PcActivityTests
 {
     [Fact]
+    public void AudioFallbackRequiresSustainedSignalFromOneSource()
+    {
+        var audio = new AudioPlayback();
+        Assert.Null(audio.Sample([1], 0));
+        Assert.Null(audio.Sample([2], 2000));
+        Assert.Null(audio.Sample([2, 3], 4000));
+        Assert.True(audio.Sample([2], 6000));
+        Assert.False(audio.Sample([], 8000));
+        Assert.Null(audio.Sample([2], 10000));
+        Assert.Null(audio.Sample([2], 20000));
+        Assert.Null(audio.Sample(null, 21000));
+        Assert.Null(audio.Sample([2], 25000));
+    }
+
+    [Fact]
     public void MovieOutlastsIdleAndSurvivesShortPause()
     {
         var activity = new PcActivity();

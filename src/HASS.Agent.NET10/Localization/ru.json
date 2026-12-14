@@ -110,6 +110,7 @@
   "strings": {
     "Private.Hold": "Keep PC active until exit",
     "Private.Music": "Count music as activity",
+    "Private.AudioFallback": "Also detect sustained audio (experimental)",
     "Private.Idle": "Idle timeout (minutes)",
     "About.NoReleasesYet": "No releases have been published on this channel yet.",
     "Private.Remember": "Save and connect on startup",

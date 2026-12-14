@@ -147,13 +147,13 @@ public sealed class PrivateProfileTests : IDisposable
     {
         var profile = new PrivateProfile(_path);
         Assert.Equal(new PrivateProfile.Preferences(), profile.ReadPreferences());
-        profile.SavePreferences(30, false);
+        profile.SavePreferences(30, false, true);
         profile.SaveConnection(Server, Token);
         profile.Forget();
         profile.Forget();
         Assert.Null(profile.SavedServer);
         Assert.Null(profile.TokenFor(Server));
-        Assert.Equal(new PrivateProfile.Preferences(30, false), new PrivateProfile(_path).ReadPreferences());
+        Assert.Equal(new PrivateProfile.Preferences(30, false, true), new PrivateProfile(_path).ReadPreferences());
     }
 
     [Fact]

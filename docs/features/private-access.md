@@ -31,6 +31,8 @@ The language, idle threshold and music setting persist per Windows account. The 
 
 ## Privacy and local rules
 
+Windows media sessions take priority. If a player does not publish playback status, enable **Count music as activity** and **Also detect sustained audio (experimental)**. The fallback is off by default. It checks output levels from the same process in the current Windows session over at least four seconds. It excludes system sounds and sends no audio, levels or process IDs. Calls and games can count as playback. Silent video and exclusive audio output may go undetected. This option does not provide titles or playback controls.
+
 Update the integration before Windows. The server derives the PC identifier from its device credential. Multiple PCs can use the same owner account.
 
 Open **Privacy and local rules**. By default, titles are sent to the private server while unlocked. Clear both title checkboxes to evaluate rules without sending titles. Saving applies to subsequent reports. Rules and title preferences are protected by Windows DPAPI per Windows user, independent of the connection.

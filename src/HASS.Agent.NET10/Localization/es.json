@@ -9,6 +9,7 @@
   "strings": {
     "Private.Hold": "Mantener el PC activo hasta cerrar la app",
     "Private.Music": "Contar la música como actividad",
+    "Private.AudioFallback": "Detectar también audio sostenido (experimental)",
     "Private.Idle": "Tiempo de inactividad (minutos)",
     "About.NoReleasesYet": "Todavía no hay versiones publicadas en este canal.",
     "Private.Remember": "Guardar y conectar al iniciar",

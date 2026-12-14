@@ -99,6 +99,7 @@ internal sealed class PrivateForm : Form
         _forget.Click += (_, _) => ForgetConnection();
         var hold = new CheckBox { Text = Strings.Get("Private.Hold"), AutoSize = true };
         var music = new CheckBox { Text = Strings.Get("Private.Music"), AutoSize = true, Checked = true };
+        var fallback = new CheckBox { Text = Strings.Get("Private.AudioFallback"), AutoSize = true };
         var minutes = new NumericUpDown { Minimum = 1, Maximum = 240, Value = 5 };
         var betas = new CheckBox { AutoSize = true, Text = Strings.Get("Private.IncludeBetas") };
         bool reconnect = false;
@@ -106,6 +107,7 @@ internal sealed class PrivateForm : Form
         {
             var preferences = _profile.ReadPreferences();
             music.Checked = preferences.Music;
+            fallback.Checked = preferences.AudioFallback;
             minutes.Value = preferences.Minutes;
             betas.Checked = _includeBetas = _profile.IncludeBetas;
             _remember.Checked = _profile.Remember;
@@ -131,6 +133,9 @@ internal sealed class PrivateForm : Form
         fields.Controls.Add(new Label { Text = Strings.Get("Private.Idle"), AutoSize = true });
         fields.Controls.Add(minutes);
         fields.Controls.Add(music);
+        fields.Controls.Add(fallback);
+        fallback.Enabled = music.Checked;
+        music.CheckedChanged += (_, _) => fallback.Enabled = music.Checked;
         updates.Controls.Add(new Label { AutoSize = true, Text = Strings.Get("Private.Version") + " " + CompanionSettings.GetSoftwareVersion() });
         updates.Controls.Add(betas);
         PrivateRules rules;
@@ -165,7 +170,7 @@ internal sealed class PrivateForm : Form
         Controls.Add(root);
 
         PrivateProfile.Settings Draft() => new(_server.Text.Trim(), languages[language.SelectedIndex],
-            startup.Checked, _remember.Checked, (int)minutes.Value, music.Checked, betas.Checked);
+            startup.Checked, _remember.Checked, (int)minutes.Value, music.Checked, betas.Checked, fallback.Checked);
         var applied = Draft();
         void Edited(object? sender, EventArgs args) =>
             feedback.Text = Draft() == applied ? "" : Strings.Get("Private.Unsaved");
@@ -175,6 +180,7 @@ internal sealed class PrivateForm : Form
         _remember.CheckedChanged += Edited;
         minutes.ValueChanged += Edited;
         music.CheckedChanged += Edited;
+        fallback.CheckedChanged += Edited;
         betas.CheckedChanged += Edited;
         _forget.Click += (_, _) =>
         {
@@ -219,7 +225,7 @@ internal sealed class PrivateForm : Form
             catch (InvalidOperationException) { feedback.Text = Strings.Get("Private.UrlPaired"); }
             catch (Exception) { feedback.Text = Strings.Get("Private.StorageError"); }
         };
-        (bool Hold, bool Music, int Minutes, PrivateRules Rules) Settings() => (hold.Checked, applied.Music, applied.Minutes, rules);
+        (bool Hold, bool Music, bool AudioFallback, int Minutes, PrivateRules Rules) Settings() => (hold.Checked, applied.Music, applied.AudioFallback, applied.Minutes, rules);
         _connect.Click += (_, _) =>
         {
             if (_stop is null && Draft() != applied)
@@ -424,7 +430,7 @@ internal sealed class PrivateForm : Form
         }
     }
 
-    private async void Connect(Func<(bool Hold, bool Music, int Minutes, PrivateRules Rules)> settings)
+    private async void Connect(Func<(bool Hold, bool Music, bool AudioFallback, int Minutes, PrivateRules Rules)> settings)
     {
         if (_stop is not null)
         {

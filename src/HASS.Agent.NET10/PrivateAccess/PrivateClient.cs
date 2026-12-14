@@ -49,7 +49,7 @@ internal sealed class PrivateClient : IDisposable
 
     internal static int NextDelay(int seconds) => Math.Min(seconds * 2, 30);
 
-    public async Task RunAsync(string address, string credential, string code, Action<string> save, Action<bool> connected, Func<(bool Hold, bool Music, int Minutes, PrivateRules Rules)> settings, CancellationToken stop)
+    public async Task RunAsync(string address, string credential, string code, Action<string> save, Action<bool> connected, Func<(bool Hold, bool Music, bool AudioFallback, int Minutes, PrivateRules Rules)> settings, CancellationToken stop)
     {
         var endpoint = Endpoint(address);
         using var power = new PowerSignals();
@@ -106,12 +106,13 @@ internal sealed class PrivateClient : IDisposable
     }
 
     private async Task ReportAsync(string device, bool supportsNames, PowerSignals power, MonitorPowerStateService monitor,
-        PcActivity activity, Func<(bool Hold, bool Music, int Minutes, PrivateRules Rules)> settings, Action connected, CancellationToken stop)
+        PcActivity activity, Func<(bool Hold, bool Music, bool AudioFallback, int Minutes, PrivateRules Rules)> settings, Action connected, CancellationToken stop)
     {
         GlobalSystemMediaTransportControlsSessionManager? manager = null;
         try { manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); }
         catch (Exception) { /* Media access can be disabled in Windows. */ }
 
+        var audio = new AudioPlayback();
         while (!stop.IsCancellationRequested)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
@@ -135,6 +136,15 @@ internal sealed class PrivateClient : IDisposable
             var locked = SystemMetricsService.ReadSessionLocked(strict: true);
             var unlocked = state == "awake" && locked == false;
             var playing = unlocked ? PcActivity.Playing(manager, options.Music) : null;
+            if (unlocked && playing != true && options.Music && options.AudioFallback)
+            {
+                var sources = await Task.Run(AudioPlayback.ReadSources, timeout.Token).WaitAsync(timeout.Token);
+                state = power.State;
+                locked = SystemMetricsService.ReadSessionLocked(strict: true);
+                unlocked = state == "awake" && locked == false;
+                playing = unlocked ? playing | audio.Sample(sources, Environment.TickCount64) : null;
+            }
+            else audio.Sample(null, Environment.TickCount64);
             var usage = state == "awake"
                 ? activity.Classify(locked, SystemMetricsService.ReadIdleTimeSeconds(),
                     playing, Environment.TickCount64, options.Hold, options.Minutes)

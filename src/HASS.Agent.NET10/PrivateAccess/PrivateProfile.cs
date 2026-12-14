@@ -9,7 +9,7 @@ namespace HASS.Agent.Companion.PrivateAccess;
 internal sealed class PrivateProfile
 {
     internal const string Path = @"Software\HASS.Agent.NET10\Private";
-    private const string Connection = "ConnectionV1";
+    private const string Connection = "ConnectionV2";
     private readonly string _path;
 
     internal PrivateProfile(string path = Path) => _path = path;
@@ -37,13 +37,13 @@ internal sealed class PrivateProfile
     }
 
     private static byte[] Entropy(Uri endpoint) =>
-        Encoding.UTF8.GetBytes($"HASS.Agent.NET10/private/token/v1|{Environment.MachineName}|{endpoint.AbsoluteUri}");
+        Encoding.UTF8.GetBytes($"HASS.Agent.NET10/private/device/v2|{Environment.MachineName}|{endpoint.AbsoluteUri}");
 
     private SavedConnection? Read()
     {
         using var key = Registry.CurrentUser.OpenSubKey(_path);
         if (key?.GetValue(Connection) is not byte[] blob) return null;
-        var data = ProtectedData.Unprotect(blob, "HASS.Agent.NET10/private/profile/v1"u8.ToArray(), DataProtectionScope.CurrentUser);
+        var data = ProtectedData.Unprotect(blob, "HASS.Agent.NET10/private/profile/v2"u8.ToArray(), DataProtectionScope.CurrentUser);
         try
         {
             var saved = JsonSerializer.Deserialize<SavedConnection>(data) ?? throw new InvalidDataException();
@@ -58,7 +58,7 @@ internal sealed class PrivateProfile
     internal void SaveConnection(string server, string token)
     {
         var endpoint = PrivateClient.Endpoint(server);
-        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        if (!PrivateClient.IsHex(token, 64)) throw new ArgumentException(nameof(token));
         var clear = Encoding.UTF8.GetBytes(token);
         try
         {
@@ -68,9 +68,10 @@ internal sealed class PrivateProfile
                 ProtectedToken = ProtectedData.Protect(clear, Entropy(endpoint), DataProtectionScope.CurrentUser)
             };
             var blob = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(saved),
-                "HASS.Agent.NET10/private/profile/v1"u8.ToArray(), DataProtectionScope.CurrentUser);
+                "HASS.Agent.NET10/private/profile/v2"u8.ToArray(), DataProtectionScope.CurrentUser);
             using var key = Registry.CurrentUser.CreateSubKey(_path);
             key.SetValue(Connection, blob, RegistryValueKind.Binary);
+            key.DeleteValue("ConnectionV1", throwOnMissingValue: false);
         }
         finally { CryptographicOperations.ZeroMemory(clear); }
     }
@@ -88,6 +89,7 @@ internal sealed class PrivateProfile
     internal void Forget()
     {
         using var key = Registry.CurrentUser.OpenSubKey(_path, writable: true);
+        key?.DeleteValue("ConnectionV1", throwOnMissingValue: false);
         key?.DeleteValue(Connection, throwOnMissingValue: false);
     }
 }

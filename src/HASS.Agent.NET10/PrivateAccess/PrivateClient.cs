@@ -1,8 +1,6 @@
 using System.Net.WebSockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Security.Principal;
-using System.Text;
 using System.Text.Json;
 using HASS.Agent.Companion.SystemStatus;
 using Windows.Media.Control;
@@ -23,25 +21,17 @@ internal sealed class PrivateClient : IDisposable
         {
             throw new ArgumentException(nameof(address));
         }
-        return new UriBuilder(uri) { Scheme = "wss", Path = "/api/websocket" }.Uri;
+        return new UriBuilder(uri) { Scheme = "wss", Path = "/api/hass_agent/device" }.Uri;
     }
 
-    private static string DeviceId(Uri endpoint)
+    internal static bool IsHex(string value, int length) =>
+        value.Length == length && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+
+    internal static object Hello(string credential, string code)
     {
-        using var identity = WindowsIdentity.GetCurrent();
-        var sid = identity.User?.Value ?? throw new InvalidOperationException();
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "HASS.Agent.NET10", "Private");
-        Directory.CreateDirectory(folder);
-        var entropy = Encoding.UTF8.GetBytes($"{sid}|{Environment.MachineName}|{endpoint.AbsoluteUri}");
-        var path = Path.Combine(folder, Convert.ToHexString(SHA256.HashData(entropy)) + ".bin");
-        if (!File.Exists(path))
-        {
-            var bytes = ProtectedData.Protect(RandomNumberGenerator.GetBytes(16), entropy, DataProtectionScope.CurrentUser);
-            using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            file.Write(bytes);
-        }
-        return Convert.ToHexStringLower(ProtectedData.Unprotect(File.ReadAllBytes(path), entropy, DataProtectionScope.CurrentUser));
+        if (credential.Length == 0 && IsHex(code, 32)) return new { type = "pair", code };
+        if (code.Length == 0 && IsHex(credential, 64)) return new { type = "resume", credential };
+        throw new ArgumentException("Invalid device pairing details.");
     }
 
     internal static bool CanRetry(Exception error, bool knownConnection, bool authenticating, bool stopped)
@@ -59,26 +49,33 @@ internal sealed class PrivateClient : IDisposable
 
     internal static int NextDelay(int seconds) => Math.Min(seconds * 2, 30);
 
-    public async Task RunAsync(string address, string token, string code, bool savedConnection, Action<bool> connected, Func<(bool Hold, bool Music, int Minutes)> settings, CancellationToken stop)
+    public async Task RunAsync(string address, string credential, string code, Action<string> save, Action<bool> connected, Func<(bool Hold, bool Music, int Minutes)> settings, CancellationToken stop)
     {
         var endpoint = Endpoint(address);
-        var device = DeviceId(endpoint);
         using var power = new PowerSignals();
         using var monitor = new MonitorPowerStateService();
         var activity = new PcActivity();
-        var paired = savedConnection && code.Length == 0;
+        var paired = credential.Length > 0;
         var delay = 2;
         while (!stop.IsCancellationRequested)
         {
             var authenticating = false;
             try
             {
-                await ConnectAsync(endpoint, token, device, code, () => authenticating = true, stop);
+                var reply = await ConnectAsync(endpoint, Hello(credential, code), () => authenticating = true, stop);
+                var device = reply.GetProperty("device").GetString() ?? string.Empty;
+                if (!IsHex(device, 32)) throw new InvalidDataException();
+                if (!paired)
+                {
+                    credential = reply.GetProperty("credential").GetString() ?? string.Empty;
+                    if (!IsHex(credential, 64)) throw new InvalidDataException();
+                    save(credential);
+                    paired = true;
+                }
                 authenticating = false;
                 code = string.Empty;
                 await ReportAsync(device, power, monitor, activity, settings, () =>
                 {
-                    paired = true;
                     delay = 2;
                     connected(true);
                 }, stop);
@@ -94,21 +91,16 @@ internal sealed class PrivateClient : IDisposable
         }
     }
 
-    private async Task ConnectAsync(Uri endpoint, string token, string device, string code, Action authenticating, CancellationToken stop)
+    private async Task<JsonElement> ConnectAsync(Uri endpoint, object hello, Action authenticating, CancellationToken stop)
     {
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(20));
             await _socket.ConnectAsync(endpoint, timeout.Token);
-            await ReceiveAsync("auth_required", timeout.Token);
-            // An ambiguous login response must never trigger repeated token submissions.
+            await ReceiveAsync("device_auth_required", timeout.Token);
             authenticating();
-            await SendAsync(new { type = "auth", access_token = token }, timeout.Token);
-            await ReceiveAsync("auth_ok", timeout.Token);
-            if (code.Length > 0)
-            {
-                await CallAsync(new { id = ++_id, type = "hass_agent/private", op = "pair", device, code }, timeout.Token);
-            }
+            await SendAsync(hello, timeout.Token);
+            return await ReceiveAsync("device_ok", timeout.Token);
         }
     }
 

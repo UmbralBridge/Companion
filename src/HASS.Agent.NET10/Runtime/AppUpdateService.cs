@@ -48,6 +48,17 @@ internal static class AppUpdateService
         !string.IsNullOrWhiteSpace(name) && name != ".." && !name.Contains('/') && !name.Contains('\\')
         && url == $"{ReleasesPage}/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(name)}";
 
+    internal static bool InChannel(string tag, bool includeBetas)
+    {
+        if (string.IsNullOrWhiteSpace(tag) || SplitVersion(tag).Core is null) return false;
+        try
+        {
+            var version = ForkRelease.VersionOf(tag);
+            return !version.Contains('-') || (includeBetas && version.Contains("-beta.", StringComparison.Ordinal));
+        }
+        catch (InvalidDataException) { return false; }
+    }
+
     public static async Task<AppUpdateState> CheckAsync(string installedVersion, bool includePrereleases = false, UpdateProxy? proxy = null, CancellationToken cancellationToken = default)
     {
         try
@@ -71,14 +82,21 @@ internal static class AppUpdateService
             http.DefaultRequestHeaders.UserAgent.ParseAdd($"{AppIdentity.ExecutableName}/{installedVersion}");
 
             // The releases/latest endpoint never returns pre-releases; the beta
-            // channel reads the release list instead (newest first, drafts skipped).
+            // channel compares published versions independently of publication order.
             GitHubRelease? release;
             if (includePrereleases)
             {
-                var listUrl = $"{ReleasesApi}?per_page=10";
+                var listUrl = $"{ReleasesApi}?per_page=100";
                 var releases = await http.GetFromJsonAsync<List<GitHubRelease>>(listUrl, cancellationToken);
-                if (releases is { Count: 0 }) return Unpublished(installedVersion);
-                release = releases?.FirstOrDefault(item => !item.Draft && !string.IsNullOrWhiteSpace(item.TagName));
+                if (releases is null) return AppUpdateState.Failed(installedVersion, NoRelease);
+                release = null;
+                foreach (var item in releases)
+                {
+                    if (item is null || item.Draft || !InChannel(item.TagName, true)
+                        || item.Prerelease != item.TagName.Contains('-')) continue;
+                    if (release is null || IsNewerVersion(item.TagName, release.TagName)) release = item;
+                }
+                if (release is null) return Unpublished(installedVersion);
             }
             else
             {
@@ -95,7 +113,7 @@ internal static class AppUpdateService
             }
 
             if (release is null || release.Draft || (!includePrereleases && release.Prerelease)
-                || string.IsNullOrWhiteSpace(release.TagName) || SplitVersion(release.TagName).Core is null)
+                || !InChannel(release.TagName, includePrereleases))
             {
                 return AppUpdateState.Failed(installedVersion, NoRelease);
             }

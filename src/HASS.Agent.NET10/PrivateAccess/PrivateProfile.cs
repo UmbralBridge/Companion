@@ -16,6 +16,20 @@ internal sealed class PrivateProfile
 
     internal sealed record Preferences(int Minutes = 5, bool Music = true);
 
+    internal bool IncludeBetas
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(_path);
+            return key?.GetValue("IncludeBetas") is 1;
+        }
+        set
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(_path);
+            key.SetValue("IncludeBetas", value ? 1 : 0);
+        }
+    }
+
     internal Preferences ReadPreferences()
     {
         using var key = Registry.CurrentUser.OpenSubKey(_path);

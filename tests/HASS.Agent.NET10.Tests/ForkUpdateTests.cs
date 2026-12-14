@@ -64,13 +64,47 @@ public class ForkUpdateTests
             Assert.Equal("Private.Unsupported", PrivateUpdate.BlockReason(result));
     }
 
+    [Theory]
+    [InlineData("10.15.0-beta.1", true)]
+    [InlineData("10.15.0-beta.2", false)]
+    [InlineData("10.15.0", false)]
+    public async Task BetaChannelFindsTheLatestEligibleInstaller(string installed, bool newer)
+    {
+        using var github = new GitHub("""
+            [{"tag_name":"v12.0.0-alpha.1","prerelease":true},
+             {"tag_name":"v11.0.0-rc.1","prerelease":true},
+             {"tag_name":"v10.15.0-beta.1","prerelease":true},
+             {"tag_name":"v10.15.0-beta.2","prerelease":true,"assets":[
+               {"name":"HASS.Agent.NET10-Setup-10.15.0-beta.2.exe",
+                "browser_download_url":"https://github.com/genio720/HASS.Agent.NET10/releases/download/v10.15.0-beta.2/HASS.Agent.NET10-Setup-10.15.0-beta.2.exe"}]},
+             {"tag_name":"v10.14.0"}]
+            """);
+        using var client = new HttpClient(github);
+        var update = await AppUpdateService.CheckReleaseAsync(client, installed, true, TestContext.Current.CancellationToken);
+        Assert.Equal("v10.15.0-beta.2", update.LatestVersion);
+        Assert.Equal(newer, update.UpdateAvailable);
+        Assert.Equal("Private.NoInstaller", PrivateUpdate.BlockReason(update));
+        Assert.Equal(newer ? (MLDsa.IsSupported ? null : "Private.Unsupported") : "Private.NoInstaller",
+            PrivateUpdate.BlockReason(update, true));
+    }
+
+    [Fact]
+    public async Task StableReleaseWinsOverBetasOfTheSameVersion()
+    {
+        using var github = new GitHub("""[{"tag_name":"v10.15.0-beta.10","prerelease":true},{"tag_name":"v10.15.0"}]""");
+        using var client = new HttpClient(github);
+        var update = await AppUpdateService.CheckReleaseAsync(client, "10.15.0-beta.2", true, TestContext.Current.CancellationToken);
+        Assert.Equal("v10.15.0", update.LatestVersion);
+        Assert.True(update.UpdateAvailable);
+    }
+
     [Fact]
     public async Task BetaChannelSkipsDrafts()
     {
         using var github = new GitHub("""[{"draft":true,"tag_name":"v11.0.0"},{"tag_name":"v10.15.0-beta.1","prerelease":true}]""");
         using var client = new HttpClient(github);
         var result = await AppUpdateService.CheckReleaseAsync(client, "10.14.1", true, TestContext.Current.CancellationToken);
-        Assert.Equal(Api + "?per_page=10", Assert.Single(github.Requests));
+        Assert.Equal(Api + "?per_page=100", Assert.Single(github.Requests));
         Assert.True(result.UpdateAvailable);
         Assert.Equal(Page + "/tag/v10.15.0-beta.1", result.ReleaseUrl);
     }

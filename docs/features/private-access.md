@@ -33,9 +33,9 @@ Configure up to four numbered rules. Match the foreground executable or a runnin
 
 In the card, review **Manage access** and **Automation permissions** before reusing a rule number. Permissions follow the number. Publishing results can disclose habits. Publishing titles or other fields can expose them to Home Assistant users and history. Enable only the results needed. A missing result is not a false result.
 
-## Installing a stable update
+## Choosing an update channel
 
-The app checks the fork at startup and every 12 hours. Select **Check for updates** to refresh manually. When a newer compatible installer is available, select **Download**. You can cancel the transfer. After the app verifies the signed manifest and installer, confirm the version at the PC to open the Windows setup wizard. Declining discards the download. The app closes when the wizard starts.
+The app checks the fork at startup and every 12 hours. Stable releases are the default. Select **Include beta releases** to check immediately and include beta installers in future checks. This preference is saved per Windows account, independently of **Save URL**. Clearing it returns to stable checks without downgrading the installed version. The beta channel compares the most recent 100 release entries by version, skipping drafts, alpha and release candidate builds. Both channels require the same signed manifest and local installation confirmation. Select **Check for updates** to refresh manually. When a newer compatible installer is available, select **Download**. You can cancel the transfer. After the app verifies the signed manifest and installer, confirm the version at the PC to open the Windows setup wizard. Declining discards the download. The app closes when the wizard starts.
 
 If the build lacks a trusted public key or Windows cannot verify ML-DSA-87, installation stays blocked. See [Windows release signing](../../FORK_SIGNING.md) for the first trusted installation.
 

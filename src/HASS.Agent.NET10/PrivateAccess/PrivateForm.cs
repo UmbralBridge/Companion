@@ -253,6 +253,21 @@ internal sealed class PrivateForm : Form
         var timer = new System.Windows.Forms.Timer { Interval = (int)TimeSpan.FromHours(12).TotalMilliseconds };
         var actions = new FlowLayoutPanel { AutoSize = true, MaximumSize = new Size(440, 0) };
         actions.Controls.AddRange([check, download]);
+        var betas = new CheckBox { AutoSize = true, Text = Strings.Get("Private.IncludeBetas") };
+        try { betas.Checked = _profile.IncludeBetas; }
+        catch (Exception) { _status.Text = Strings.Get("Private.StorageError"); }
+        betas.Click += (_, _) =>
+        {
+            try { _profile.IncludeBetas = betas.Checked; }
+            catch (Exception)
+            {
+                betas.Checked = !betas.Checked;
+                result.Text = Strings.Get("Private.StorageError");
+                return;
+            }
+            Check(betas, EventArgs.Empty);
+        };
+        fields.Controls.Add(betas);
         fields.Controls.Add(actions);
         fields.Controls.Add(result);
         var notes = new LinkLabel { AutoSize = true, Text = Strings.Get("About.UpdateReleaseNotesLink") };
@@ -273,19 +288,19 @@ internal sealed class PrivateForm : Form
         async void Check(object? sender, EventArgs args)
         {
             if (!check.Enabled) return;
-            check.Enabled = false;
+            betas.Enabled = check.Enabled = false;
             download.Visible = false;
             candidate = null;
             result.Text = Strings.Get("About.CheckingUpdates");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var update = await AppUpdateService.CheckAsync(CompanionSettings.GetSoftwareVersion(), cancellationToken: timeout.Token);
+            var update = await AppUpdateService.CheckAsync(CompanionSettings.GetSoftwareVersion(), includePrereleases: betas.Checked, cancellationToken: timeout.Token);
             if (IsDisposed || Disposing) return;
-            check.Enabled = true;
+            betas.Enabled = check.Enabled = true;
             result.Text = update.Error is not null ? Strings.Get("About.UpdateCheckFailed")
                 : update.ReleaseUrl == AppUpdateService.ReleasesPage ? Strings.Get("About.NoReleasesYet")
                 : string.Format(Strings.Get(update.UpdateAvailable ? "About.UpdateHeading" : "About.NoUpdates"), update.LatestVersion);
             if (!update.UpdateAvailable) return;
-            if (PrivateUpdate.BlockReason(update) is string reason)
+            if (PrivateUpdate.BlockReason(update, betas.Checked) is string reason)
             {
                 result.Text += Environment.NewLine + Strings.Get(reason);
                 return;
@@ -301,10 +316,10 @@ internal sealed class PrivateForm : Form
                 transfer.Cancel();
                 return;
             }
-            if (candidate is not { } update) return;
+            if (candidate is not { } update || PrivateUpdate.BlockReason(update, betas.Checked) is not null) return;
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
             transfer = timeout;
-            check.Enabled = false;
+            betas.Enabled = check.Enabled = false;
             download.Text = Strings.Get("Private.Cancel");
             result.Text = Strings.Get("Private.Verifying");
             DirectoryInfo? staging = null;
@@ -355,7 +370,7 @@ internal sealed class PrivateForm : Form
                 }
                 if (!IsDisposed)
                 {
-                    check.Enabled = true;
+                    betas.Enabled = check.Enabled = true;
                     download.Text = Strings.Get("About.UpdateDownload");
                 }
             }

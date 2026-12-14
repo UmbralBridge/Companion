@@ -7,9 +7,9 @@ namespace HASS.Agent.Companion.PrivateAccess;
 
 internal static class PrivateUpdate
 {
-    internal static string? BlockReason(AppUpdateState update)
+    internal static string? BlockReason(AppUpdateState update, bool includeBetas = false)
     {
-        if (!update.UpdateAvailable || update.Error is not null || update.LatestVersion.Contains('-')
+        if (!update.UpdateAvailable || update.Error is not null || !AppUpdateService.InChannel(update.LatestVersion, includeBetas)
             || !AppUpdateService.IsNewerVersion(update.LatestVersion, update.InstalledVersion)
             || update.AssetName is null || !AppUpdateService.MatchesAsset(update.DownloadUrl, update.LatestVersion, update.AssetName))
             return "Private.NoInstaller";

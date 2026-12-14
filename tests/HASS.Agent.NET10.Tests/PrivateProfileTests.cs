@@ -12,6 +12,20 @@ public sealed class PrivateProfileTests : IDisposable
     private readonly string _path = @"Software\HASS.Agent.NET10.Tests\" + Guid.NewGuid().ToString("N");
 
     [Fact]
+    public void BetaUpdatesAreOptInAndIndependentOfTheConnection()
+    {
+        var profile = new PrivateProfile(_path);
+        Assert.False(profile.IncludeBetas);
+        profile.IncludeBetas = true;
+        profile.SaveServer(Server);
+        profile.SavePreferences(12, false);
+        profile.Forget();
+        Assert.True(new PrivateProfile(_path).IncludeBetas);
+        profile.IncludeBetas = false;
+        Assert.False(new PrivateProfile(_path).IncludeBetas);
+    }
+
+    [Fact]
     public void UrlSurvivesRestartWithoutPairingOrAutoConnect()
     {
         new PrivateProfile(_path).SaveServer(Server);

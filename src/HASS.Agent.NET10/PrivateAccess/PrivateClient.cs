@@ -75,7 +75,8 @@ internal sealed class PrivateClient : IDisposable
                 authenticating = false;
                 code = string.Empty;
                 var supportsNames = reply.TryGetProperty("supports_rule_names", out var flag) && flag.ValueKind == JsonValueKind.True;
-                await ReportAsync(device, supportsNames, power, monitor, activity, settings, () =>
+                var supportsControls = reply.TryGetProperty("supports_media_status", out var controls) && controls.ValueKind == JsonValueKind.True;
+                await ReportAsync(device, supportsNames, supportsControls, power, monitor, activity, settings, () =>
                 {
                     delay = 2;
                     connected(true);
@@ -105,7 +106,7 @@ internal sealed class PrivateClient : IDisposable
         }
     }
 
-    private async Task ReportAsync(string device, bool supportsNames, PowerSignals power, MonitorPowerStateService monitor,
+    private async Task ReportAsync(string device, bool supportsNames, bool supportsControls, PowerSignals power, MonitorPowerStateService monitor,
         PcActivity activity, Func<(bool Hold, bool Music, bool AudioFallback, int Minutes, PrivateRules Rules)> settings, Action connected, CancellationToken stop)
     {
         GlobalSystemMediaTransportControlsSessionManager? manager = null;
@@ -139,6 +140,7 @@ internal sealed class PrivateClient : IDisposable
             var unlocked = state == "awake" && locked == false;
             var playing = unlocked ? PcActivity.Playing(manager, options.Music) : null;
             var needsProbe = unlocked && playing != true;
+            Dictionary<string, long>? decoders = null;
             if (needsProbe)
             {
                 var checkAudio = options.Music && options.AudioFallback;
@@ -149,6 +151,7 @@ internal sealed class PrivateClient : IDisposable
                 if (ready && probe is not null && await Task.WhenAny(probe, Task.Delay(800, timeout.Token)) == probe)
                 {
                     var sample = await probe;
+                    decoders = sample.Video;
                     var now = Environment.TickCount64;
                     playing |= video.Sample(sample.Video, now);
                     var sound = audio.Sample(sample.Audio, now);
@@ -170,12 +173,17 @@ internal sealed class PrivateClient : IDisposable
                     playing, Environment.TickCount64, options.Hold, options.Minutes)
                 : "unknown";
             var report = options.Rules.Report(unlocked, process, title, media, playing);
+            var target = unlocked && session is null ? VideoControl.Foreground(decoders) : default;
+            var nativeToggle = false;
+            try { nativeToggle = unlocked && session?.GetPlaybackInfo()?.Controls.IsPlayPauseToggleEnabled == true; }
+            catch (Exception) { /* Session closed. */ }
             var reply = await CallAsync(new
             {
                 id = ++_id, type = "hass_agent/private", op = "report", device, unlocked,
                 activity = usage, power = state, display = monitor.State,
                 window = report.Window, media = report.Media, rules = report.Rules,
-                rule_names = options.Rules.NamesFor(report.Rules, supportsNames)
+                rule_names = options.Rules.NamesFor(report.Rules, supportsNames),
+                can_toggle = supportsControls ? (bool?)(nativeToggle || target.Available) : null
             }, timeout.Token);
             connected();
             if (unlocked && power.State == "awake" && !stop.IsCancellationRequested && Unlocked())
@@ -185,8 +193,13 @@ internal sealed class PrivateClient : IDisposable
                     case "lock":
                         LockWorkStation();
                         break;
-                    case "play_pause" when session is not null:
-                        await session.TryTogglePlayPauseAsync().AsTask(timeout.Token);
+                    case "play_pause":
+                        if (nativeToggle && session is not null)
+                        {
+                            try { await session.TryTogglePlayPauseAsync().AsTask(timeout.Token); }
+                            catch (Exception) when (!timeout.IsCancellationRequested) { /* Player closed. */ }
+                        }
+                        else if (target.Available) target.Toggle();
                         break;
                 }
             }

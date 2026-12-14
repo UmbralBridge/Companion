@@ -31,6 +31,8 @@ The language, idle threshold and music setting persist per Windows account. The 
 
 ## Privacy and local rules
 
+**Play / pause** uses the current Windows media session when it supports toggling. Without a session, keep the player in the foreground. The companion can send the Windows media command to a foreground window whose process has a GPU video decoder. It rechecks the window and process before sending. Support depends on the player. The card can show availability even when the player ignores the command.
+
 Windows media sessions take priority. Otherwise the companion looks for two consecutive increases in the same GPU video decoder counter within the current Windows session. This takes about four seconds and works without audio. Background video and video calls can also count as playback. Software decoding and some GPU drivers may not expose a video counter.
 
 For other players, optionally enable **Count music as activity** and **Also detect sustained audio (experimental)**. Audio detection is off by default. It checks output levels from the same process over at least four seconds and excludes system sounds. Calls and games can also count as playback. Neither fallback sends audio, levels, GPU samples or process IDs to Home Assistant. They do not provide titles or playback controls.

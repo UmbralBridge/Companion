@@ -6,6 +6,17 @@ namespace HASS.Agent.Companion.Tests;
 public class PcActivityTests
 {
     [Fact]
+    public void VideoToggleRequiresTheExactDecoderProcessAndAWindow()
+    {
+        var target = new VideoControl((IntPtr)5, 123);
+        Assert.False(target.Matches(new() { ["pid_1234_engine"] = 99 }));
+        Assert.False(target.Matches(new() { ["pid_123_engine"] = 0 }));
+        Assert.True(target.Matches(new() { ["pid_123_engine"] = 99 }));
+        Assert.False(new VideoControl(IntPtr.Zero, 123).Matches(new() { ["pid_123_engine"] = 99 }));
+        Assert.False(default(VideoControl).Toggle());
+    }
+
+    [Fact]
     public void SilentVideoSurvivesLongIdleAndPausingKeepsTheGracePeriod()
     {
         var video = new VideoPlayback();

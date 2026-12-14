@@ -7,6 +7,14 @@ internal sealed class PcActivity
 {
     private long? _lastPlayback;
 
+    internal string Classify(bool? locked, long? idleSeconds, PlaybackState playback, long now,
+        bool hold = false, int idleMinutes = 5)
+    {
+        // Excluding ongoing music is a preference change, not a pause.
+        if (playback.Playing == true && playback.CountsAsActivity == false) _lastPlayback = null;
+        return Classify(locked, idleSeconds, playback.CountsAsActivity, now, hold, idleMinutes);
+    }
+
     internal string Classify(bool? locked, long? idleSeconds, bool? playing, long now,
         bool hold = false, int idleMinutes = 5)
     {
@@ -26,27 +34,55 @@ internal sealed class PcActivity
         return idleSeconds is null || playing is null ? "unknown" : "idle";
     }
 
-    internal static bool? Playing(GlobalSystemMediaTransportControlsSessionManager? manager, bool music)
+    internal static (GlobalSystemMediaTransportControlsSession? Session, bool? Playing, string? Type)
+        ReadMedia(GlobalSystemMediaTransportControlsSessionManager? manager)
     {
-        if (manager is null) return null;
-        bool? result = false;
+        if (manager is null) return default;
         try
         {
-            foreach (var session in manager.GetSessions())
+            var current = manager.GetCurrentSession();
+            GlobalSystemMediaTransportControlsSession? active = null;
+            string? activeType = null;
+            bool? playing = false;
+            static string Kind(Windows.Media.MediaPlaybackType? type) => type switch
+            {
+                Windows.Media.MediaPlaybackType.Music => "music",
+                Windows.Media.MediaPlaybackType.Video => "video",
+                _ => "unknown"
+            };
+            var sessions = manager.GetSessions();
+            foreach (var session in current is null ? sessions.AsEnumerable() : sessions.Prepend(current).Distinct())
             {
                 var info = session.GetPlaybackInfo();
-                if (info?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+                if (info is null || info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Changing)
+                    playing = null;
+                else if (info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
                 {
-                    if (music || info.PlaybackType != Windows.Media.MediaPlaybackType.Music) return true;
-                }
-                else if (info is null || info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Changing)
-                {
-                    result = null;
+                    var type = Kind(info.PlaybackType);
+                    if (type == "video") return (session, true, type);
+                    if (active is null || (activeType == "music" && type != "music"))
+                        (active, activeType) = (session, type);
                 }
             }
+            if (active is not null) return (active, true, activeType);
+            var paused = current?.GetPlaybackInfo();
+            return (current, playing, paused?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused
+                ? Kind(paused.PlaybackType) : null);
         }
-        catch (Exception) { return null; }
-        return result;
+        catch (Exception) { return default; }
+    }
+}
+
+internal readonly record struct PlaybackState(bool? Playing, string? Type, bool? CountsAsActivity)
+{
+    internal static PlaybackState Resolve(bool? native, string? type, bool? video, bool? audio, bool music)
+    {
+        if (video == true) return new(true, "video", true);
+        if (native == true)
+            return new(true, type ?? "unknown", type != "music" || music);
+        if (audio == true) return new(true, "unknown", music);
+        var playing = native | video | audio;
+        return new(playing, type ?? "unknown", music ? playing : native | video);
     }
 }
 

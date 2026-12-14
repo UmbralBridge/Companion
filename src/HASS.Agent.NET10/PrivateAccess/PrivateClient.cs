@@ -76,7 +76,8 @@ internal sealed class PrivateClient : IDisposable
                 code = string.Empty;
                 var supportsNames = reply.TryGetProperty("supports_rule_names", out var flag) && flag.ValueKind == JsonValueKind.True;
                 var supportsControls = reply.TryGetProperty("supports_media_status", out var controls) && controls.ValueKind == JsonValueKind.True;
-                await ReportAsync(device, supportsNames, supportsControls, power, monitor, activity, settings, () =>
+                var supportsPlayback = reply.TryGetProperty("supports_playback", out var playbackFlag) && playbackFlag.ValueKind == JsonValueKind.True;
+                await ReportAsync(device, supportsNames, supportsControls, supportsPlayback, power, monitor, activity, settings, () =>
                 {
                     delay = 2;
                     connected(true);
@@ -106,7 +107,7 @@ internal sealed class PrivateClient : IDisposable
         }
     }
 
-    private async Task ReportAsync(string device, bool supportsNames, bool supportsControls, PowerSignals power, MonitorPowerStateService monitor,
+    private async Task ReportAsync(string device, bool supportsNames, bool supportsControls, bool supportsPlayback, PowerSignals power, MonitorPowerStateService monitor,
         PcActivity activity, Func<(bool Hold, bool Music, bool AudioFallback, int Minutes, PrivateRules Rules)> settings, Action connected, CancellationToken stop)
     {
         GlobalSystemMediaTransportControlsSessionManager? manager = null;
@@ -120,21 +121,8 @@ internal sealed class PrivateClient : IDisposable
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
             timeout.CancelAfter(TimeSpan.FromSeconds(6));
-            GlobalSystemMediaTransportControlsSession? session = null;
-            var sessionPlaying = false;
-            try
-            {
-                if (power.State == "awake" && manager is not null && Unlocked())
-                {
-                    static bool IsPlaying(GlobalSystemMediaTransportControlsSession candidate) =>
-                        candidate.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-                    var current = manager.GetCurrentSession();
-                    var active = current is not null && IsPlaying(current) ? current : manager.GetSessions().FirstOrDefault(IsPlaying);
-                    sessionPlaying = active is not null;
-                    session = active ?? current;
-                }
-            }
-            catch (Exception) { /* The player may have closed. */ }
+            var (session, native, kind) = power.State == "awake" && Unlocked() ? PcActivity.ReadMedia(manager) : default;
+            var sessionPlaying = native == true;
             var media = string.Empty;
             if (sessionPlaying && session is not null && Unlocked())
             {
@@ -150,12 +138,12 @@ internal sealed class PrivateClient : IDisposable
             var state = power.State;
             var locked = SystemMetricsService.ReadSessionLocked(strict: true);
             var unlocked = state == "awake" && locked == false;
-            var playing = unlocked ? PcActivity.Playing(manager, options.Music) : null;
-            var needsProbe = unlocked && playing != true;
+            bool? decoding = false, audible = false;
+            var needsProbe = unlocked && (!sessionPlaying || kind == "music");
             Dictionary<string, long>? decoders = null;
             if (needsProbe)
             {
-                var checkAudio = options.Music && options.AudioFallback;
+                var checkAudio = !sessionPlaying && options.AudioFallback;
                 // Never let a slow driver stall the reporting loop or queue more probes.
                 var ready = probe is null || probe.IsCompleted;
                 if (ready)
@@ -165,24 +153,31 @@ internal sealed class PrivateClient : IDisposable
                     var sample = await probe;
                     decoders = sample.Video;
                     var now = Environment.TickCount64;
-                    playing |= video.Sample(sample.Video, now);
+                    decoding = video.Sample(sample.Video, now);
                     var sound = audio.Sample(sample.Audio, now);
-                    if (checkAudio) playing |= sound;
+                    if (checkAudio) audible = sound;
                 }
-                else playing = null;
+                else decoding = null;
                 state = power.State;
                 locked = SystemMetricsService.ReadSessionLocked(strict: true);
                 unlocked = state == "awake" && locked == false;
-                if (!unlocked) playing = null;
             }
             if (!unlocked || !needsProbe)
             {
                 video.Reset();
                 audio.Sample(null, Environment.TickCount64);
             }
+            var playback = unlocked ? PlaybackState.Resolve(native, kind, decoding, audible, options.Music) : default;
+            var playing = playback.Playing;
+            if (decoding == true && kind != "video")
+            {
+                media = "";
+                session = null;
+                sessionPlaying = false;
+            }
             var usage = state == "awake"
                 ? activity.Classify(locked, SystemMetricsService.ReadIdleTimeSeconds(),
-                    playing, Environment.TickCount64, options.Hold, options.Minutes)
+                    playback, Environment.TickCount64, options.Hold, options.Minutes)
                 : "unknown";
             var report = options.Rules.Report(unlocked, process, title, media, playing);
             var target = unlocked ? VideoControl.Foreground(decoders) : default;
@@ -196,6 +191,9 @@ internal sealed class PrivateClient : IDisposable
                 activity = usage, power = state, display = monitor.State,
                 window = report.Window, media = report.Media, rules = report.Rules,
                 rule_names = options.Rules.NamesFor(report.Rules, supportsNames),
+                media_playing = supportsPlayback ? playing : null,
+                media_type = supportsPlayback ? playback.Type : null,
+                media_counts_as_activity = supportsPlayback ? playback.CountsAsActivity : null,
                 can_toggle = supportsControls ? (bool?)(route != MediaTarget.None) : null
             }, timeout.Token);
             connected();

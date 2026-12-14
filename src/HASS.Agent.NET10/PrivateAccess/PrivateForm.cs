@@ -134,8 +134,6 @@ internal sealed class PrivateForm : Form
         fields.Controls.Add(minutes);
         fields.Controls.Add(music);
         fields.Controls.Add(fallback);
-        fallback.Enabled = music.Checked;
-        music.CheckedChanged += (_, _) => fallback.Enabled = music.Checked;
         updates.Controls.Add(new Label { AutoSize = true, Text = Strings.Get("Private.Version") + " " + CompanionSettings.GetSoftwareVersion() });
         updates.Controls.Add(betas);
         PrivateRules rules;

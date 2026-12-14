@@ -6,6 +6,35 @@ namespace HASS.Agent.Companion.Tests;
 public class PcActivityTests
 {
     [Fact]
+    public void MusicPreferenceChangesIdleButNotPlaybackOrRules()
+    {
+        var pc = new PcActivity();
+        var rules = new PrivateRules(false, false, [new(), new(), new(), new(RuleKind.Playing)]);
+        var included = PlaybackState.Resolve(true, "music", false, false, true);
+        Assert.Equal("playing", pc.Classify(false, 360, included, 0));
+        var excluded = PlaybackState.Resolve(true, "music", false, false, false);
+        Assert.Equal(new PlaybackState(true, "music", false), excluded);
+        Assert.Equal("active", pc.Classify(false, 20, excluded, 2000));
+        Assert.Equal("idle", pc.Classify(false, 360, excluded, 4000));
+        var result = rules.Report(true, "", "", "Stormcrow", excluded.Playing);
+        Assert.True(result.Rules["rule_4"]);
+        Assert.Empty(result.Media);
+        Assert.Empty(rules.Report(false, "", "", "", excluded.Playing).Rules);
+    }
+
+    [Fact]
+    public void VideoTakesPriorityOverExcludedMusicAndPauseKeepsKnownType()
+    {
+        var video = new PlaybackState(true, "video", true);
+        Assert.Equal(video, PlaybackState.Resolve(true, "music", true, false, false));
+        Assert.Equal(video, PlaybackState.Resolve(true, "video", false, false, false));
+        Assert.Equal(new PlaybackState(false, "video", false), PlaybackState.Resolve(false, "video", false, false, true));
+        Assert.Equal(new PlaybackState(null, "unknown", null), PlaybackState.Resolve(null, null, false, false, true));
+        Assert.Equal(new PlaybackState(true, "unknown", false), PlaybackState.Resolve(false, null, false, true, false));
+        Assert.Equal(new PlaybackState(true, "unknown", true), PlaybackState.Resolve(false, "music", false, true, true));
+    }
+
+    [Fact]
     public void PausedSessionCannotStealForegroundVideoCommands()
     {
         Assert.Equal(MediaTarget.Foreground, VideoControl.Select(false, true, true, true));

@@ -6,6 +6,18 @@ namespace HASS.Agent.Companion.Tests;
 public class PcActivityTests
 {
     [Fact]
+    public void PausedSessionCannotStealForegroundVideoCommands()
+    {
+        Assert.Equal(MediaTarget.Foreground, VideoControl.Select(false, true, true, true));
+        Assert.Equal(MediaTarget.Foreground, VideoControl.Select(false, true, true, false));
+        Assert.Equal(MediaTarget.None, VideoControl.Select(false, true, false, true));
+        Assert.Equal(MediaTarget.None, VideoControl.Select(false, true, false, null));
+        Assert.Equal(MediaTarget.Session, VideoControl.Select(false, true, false, false));
+        Assert.Equal(MediaTarget.Session, VideoControl.Select(true, true, false, true));
+        Assert.Equal(MediaTarget.Session, VideoControl.Select(true, true, true, true));
+    }
+
+    [Fact]
     public void VideoToggleRequiresTheExactDecoderProcessAndAWindow()
     {
         var target = new VideoControl((IntPtr)5, 123);

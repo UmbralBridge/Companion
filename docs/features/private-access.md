@@ -31,7 +31,7 @@ The language, idle threshold and music setting persist per Windows account. The 
 
 ## Privacy and local rules
 
-**Play / pause** uses the current Windows media session when it supports toggling. Without a session, keep the player in the foreground. The companion can send the Windows media command to a foreground window whose process has a GPU video decoder. It rechecks the window and process before sending. Support depends on the player. The card can show availability even when the player ignores the command.
+**Play / pause** prioritizes a playing Windows media session. If Windows only reports a paused session, the foreground video decoder takes precedence. Keep the player in the foreground. The media title comes only from a playing Windows session, so a paused browser tab cannot supply a stale title for another video. The active window title remains a separate permission. The companion can send the Windows media command to a foreground window whose process has a GPU video decoder. It rechecks the window and process before sending. Support depends on the player. The card can show availability even when the player ignores the command.
 
 Windows media sessions take priority. Otherwise the companion looks for two consecutive increases in the same GPU video decoder counter within the current Windows session. This takes about four seconds and works without audio. Background video and video calls can also count as playback. Software decoding and some GPU drivers may not expose a video counter.
 

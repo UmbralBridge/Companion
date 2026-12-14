@@ -121,10 +121,22 @@ internal sealed class PrivateClient : IDisposable
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
             timeout.CancelAfter(TimeSpan.FromSeconds(6));
             GlobalSystemMediaTransportControlsSession? session = null;
-            try { if (power.State == "awake") session = manager?.GetCurrentSession(); }
+            var sessionPlaying = false;
+            try
+            {
+                if (power.State == "awake" && manager is not null && Unlocked())
+                {
+                    static bool IsPlaying(GlobalSystemMediaTransportControlsSession candidate) =>
+                        candidate.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                    var current = manager.GetCurrentSession();
+                    var active = current is not null && IsPlaying(current) ? current : manager.GetSessions().FirstOrDefault(IsPlaying);
+                    sessionPlaying = active is not null;
+                    session = active ?? current;
+                }
+            }
             catch (Exception) { /* The player may have closed. */ }
             var media = string.Empty;
-            if (session is not null && Unlocked())
+            if (sessionPlaying && session is not null && Unlocked())
             {
                 try
                 {
@@ -173,17 +185,18 @@ internal sealed class PrivateClient : IDisposable
                     playing, Environment.TickCount64, options.Hold, options.Minutes)
                 : "unknown";
             var report = options.Rules.Report(unlocked, process, title, media, playing);
-            var target = unlocked && session is null ? VideoControl.Foreground(decoders) : default;
+            var target = unlocked ? VideoControl.Foreground(decoders) : default;
             var nativeToggle = false;
             try { nativeToggle = unlocked && session?.GetPlaybackInfo()?.Controls.IsPlayPauseToggleEnabled == true; }
             catch (Exception) { /* Session closed. */ }
+            var route = VideoControl.Select(sessionPlaying, nativeToggle, target.Available, playing);
             var reply = await CallAsync(new
             {
                 id = ++_id, type = "hass_agent/private", op = "report", device, unlocked,
                 activity = usage, power = state, display = monitor.State,
                 window = report.Window, media = report.Media, rules = report.Rules,
                 rule_names = options.Rules.NamesFor(report.Rules, supportsNames),
-                can_toggle = supportsControls ? (bool?)(nativeToggle || target.Available) : null
+                can_toggle = supportsControls ? (bool?)(route != MediaTarget.None) : null
             }, timeout.Token);
             connected();
             if (unlocked && power.State == "awake" && !stop.IsCancellationRequested && Unlocked())
@@ -194,12 +207,12 @@ internal sealed class PrivateClient : IDisposable
                         LockWorkStation();
                         break;
                     case "play_pause":
-                        if (nativeToggle && session is not null)
+                        if (route == MediaTarget.Session && session is not null)
                         {
                             try { await session.TryTogglePlayPauseAsync().AsTask(timeout.Token); }
                             catch (Exception) when (!timeout.IsCancellationRequested) { /* Player closed. */ }
                         }
-                        else if (target.Available) target.Toggle();
+                        else if (route == MediaTarget.Foreground) target.Toggle();
                         break;
                 }
             }

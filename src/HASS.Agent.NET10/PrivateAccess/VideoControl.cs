@@ -2,10 +2,21 @@ using System.Runtime.InteropServices;
 
 namespace HASS.Agent.Companion.PrivateAccess;
 
+internal enum MediaTarget { None, Session, Foreground }
+
 // Only target the foreground window of a process with a video decoder in this session.
 internal readonly record struct VideoControl(IntPtr Window, uint ProcessId)
 {
     internal bool Available => Window != IntPtr.Zero && ProcessId != 0;
+
+    // Windows can keep a paused browser session current while another player decodes video.
+    internal static MediaTarget Select(bool sessionPlaying, bool sessionCanToggle, bool foreground, bool? playback)
+    {
+        if (sessionPlaying && sessionCanToggle) return MediaTarget.Session;
+        if (foreground) return MediaTarget.Foreground;
+        if (!sessionPlaying && playback == false && sessionCanToggle) return MediaTarget.Session;
+        return MediaTarget.None;
+    }
 
     internal static VideoControl Foreground(Dictionary<string, long>? counters)
     {

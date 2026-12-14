@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using HASS.Agent.Companion.PrivateAccess;
 using HASS.Agent.Companion.Runtime;
 
@@ -55,8 +56,12 @@ public class ForkUpdateTests
         Assert.Equal("Private.NoInstaller", PrivateUpdate.BlockReason(result with { InstalledVersion = "10.15.0" }));
         Assert.Equal("Private.NoInstaller", PrivateUpdate.BlockReason(result with { AssetName = null }));
         Assert.Equal("Private.NoInstaller", PrivateUpdate.BlockReason(result with { LatestVersion = "v10.15.0-beta.1" }));
-        if (AppUpdateService.ReadSigningKey().Length == 0)
-            Assert.Contains(PrivateUpdate.BlockReason(result), new[] { "Private.NoKey", "Private.Unsupported" });
+        Assert.Equal(MLDsaAlgorithm.MLDsa87.PublicKeySizeInBytes,
+            Convert.FromBase64String(AppUpdateService.ReadSigningKey()).Length);
+        if (MLDsa.IsSupported)
+            Assert.Null(PrivateUpdate.BlockReason(result));
+        else
+            Assert.Equal("Private.Unsupported", PrivateUpdate.BlockReason(result));
     }
 
     [Fact]

@@ -8,6 +8,25 @@ namespace HASS.Agent.Companion.Tests;
 public class PrivateStartupTests
 {
     [Fact]
+    public void StartupAndSavedReconnectStayInTrayUnlessExplicitlyOpened()
+    {
+        Assert.True(PrivateForm.StartInTray(true, false, false));
+        Assert.True(PrivateForm.StartInTray(false, true, false));
+        Assert.False(PrivateForm.StartInTray(false, false, false));
+        Assert.False(PrivateForm.StartInTray(true, true, true));
+    }
+
+    [Fact]
+    public void OnlyWindowCloseHidesTheClient()
+    {
+        foreach (var reason in Enum.GetValues<System.Windows.Forms.CloseReason>())
+        {
+            Assert.Equal(reason == System.Windows.Forms.CloseReason.UserClosing, PrivateForm.HideOnClose(reason, false));
+            Assert.False(PrivateForm.HideOnClose(reason, true));
+        }
+    }
+
+    [Fact]
     public void NormalAndLegacyShortcutsRunThePrivateClient()
     {
         Assert.True(Program.IsPrivateLaunch([]));

@@ -15,9 +15,9 @@ The connection status and the connect or disconnect button stay visible across a
 
 ## Starting with Windows
 
-**Start automatically on login** registers the current executable for this Windows user. **Save and connect on startup** controls whether the client can connect without a prompt. A login launch starts in the notification area even without a saved pairing. Double-click the tray icon to open the window. Older startup entries without the login argument open the window until you toggle the startup setting off and on.
+**Start automatically on login** registers the current executable for this Windows user. **Save and connect on startup** controls whether the client can connect without a prompt. Login launches and automatic reconnections start in the notification area. A first manual launch opens setup. Use `--open-window` to start with the window visible.
 
-Minimize to hide the window. Double-click the tray icon or choose **Open** to restore it. Closing the window or selecting **Exit** ends the session. The private client runs only while that Windows user is signed in.
+Minimize or close the window to hide it and keep the session running. Double-click the tray icon or choose **Open** to restore it. Right-click the icon and choose **Exit** to stop the client. The private client runs only while that Windows user is signed in.
 
 If a saved connection cannot reach Home Assistant at login, the client retries after 2, 4, 8, 16 and then 30 seconds between attempts. **Disconnect** cancels the wait. The client stops on an authentication error or an interrupted credential exchange and leaves the status in the window for review. Initial manual pairing attempts are never replayed.
 

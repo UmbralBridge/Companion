@@ -110,7 +110,8 @@ internal sealed class PrivateProfile
         {
             var settings = JsonSerializer.Deserialize<PrivateRules>(clear);
             if (settings?.Slots is not { Length: 4 } || settings.Slots.Any(rule =>
-                rule is null || !Enum.IsDefined(rule.Kind) || rule.Text is null || rule.Text.Length > 128))
+                rule is null || !Enum.IsDefined(rule.Kind) || rule.Text is null || rule.Text.Length > 128 ||
+                rule.Name is null || rule.Name.Length > 64 || rule.Name.Any(char.IsControl)))
                 throw new InvalidDataException();
             return settings;
         }

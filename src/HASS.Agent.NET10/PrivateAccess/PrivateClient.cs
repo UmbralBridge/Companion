@@ -74,7 +74,8 @@ internal sealed class PrivateClient : IDisposable
                 }
                 authenticating = false;
                 code = string.Empty;
-                await ReportAsync(device, power, monitor, activity, settings, () =>
+                var supportsNames = reply.TryGetProperty("supports_rule_names", out var flag) && flag.ValueKind == JsonValueKind.True;
+                await ReportAsync(device, supportsNames, power, monitor, activity, settings, () =>
                 {
                     delay = 2;
                     connected(true);
@@ -104,7 +105,7 @@ internal sealed class PrivateClient : IDisposable
         }
     }
 
-    private async Task ReportAsync(string device, PowerSignals power, MonitorPowerStateService monitor,
+    private async Task ReportAsync(string device, bool supportsNames, PowerSignals power, MonitorPowerStateService monitor,
         PcActivity activity, Func<(bool Hold, bool Music, int Minutes, PrivateRules Rules)> settings, Action connected, CancellationToken stop)
     {
         GlobalSystemMediaTransportControlsSessionManager? manager = null;
@@ -143,7 +144,8 @@ internal sealed class PrivateClient : IDisposable
             {
                 id = ++_id, type = "hass_agent/private", op = "report", device, unlocked,
                 activity = usage, power = state, display = monitor.State,
-                window = report.Window, media = report.Media, rules = report.Rules
+                window = report.Window, media = report.Media, rules = report.Rules,
+                rule_names = options.Rules.NamesFor(report.Rules, supportsNames)
             }, timeout.Token);
             connected();
             if (unlocked && power.State == "awake" && !stop.IsCancellationRequested && Unlocked())
@@ -178,8 +180,13 @@ internal sealed class PrivateClient : IDisposable
         return reply.GetProperty("result");
     }
 
+    private static readonly JsonSerializerOptions WireOptions = new()
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    };
+
     private Task SendAsync(object data, CancellationToken stop) =>
-        _socket.SendAsync(new ArraySegment<byte>(JsonSerializer.SerializeToUtf8Bytes(data)), WebSocketMessageType.Text, true, stop);
+        _socket.SendAsync(new ArraySegment<byte>(JsonSerializer.SerializeToUtf8Bytes(data, WireOptions)), WebSocketMessageType.Text, true, stop);
 
     private async Task<JsonElement> ReceiveAsync(string expected, CancellationToken stop)
     {

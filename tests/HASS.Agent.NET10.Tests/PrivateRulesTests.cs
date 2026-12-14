@@ -7,7 +7,7 @@ namespace HASS.Agent.Companion.Tests;
 public sealed class PrivateRulesTests
 {
     private readonly PrivateRules _rules = new(false, false,
-        [new(RuleKind.Foreground, "VLC.exe"), new(RuleKind.Window, "private"),
+        [new(RuleKind.Foreground, "VLC.exe", "Movie time"), new(RuleKind.Window, "private"),
          new(RuleKind.Media, "film"), new(RuleKind.Playing)]);
 
     [Fact]
@@ -23,6 +23,17 @@ public sealed class PrivateRulesTests
         Assert.DoesNotContain("Film", JsonSerializer.Serialize(rules));
         Assert.Empty(_rules.Report(false, "vlc", "Private", "Film", true).Rules);
         Assert.False(_rules.Report(true, "vlc", "", "", null).Rules.ContainsKey("rule_4"));
+    }
+
+    [Fact]
+    public void RuleNamesRequireSupportAndAnAvailableResult()
+    {
+        var results = _rules.Report(true, "other", "", "", false).Rules;
+        Assert.False(results["rule_1"]);
+        Assert.Equal("Movie time", Assert.Single(_rules.NamesFor(results, true)!).Value);
+        Assert.Null(_rules.NamesFor(results, false));
+        Assert.Null(_rules.NamesFor(_rules.Report(false, "", "", "", null).Rules, true));
+        Assert.Equal("", JsonSerializer.Deserialize<LocalRule>("""{"Kind":1,"Text":"vlc"}""")!.Name);
     }
 
     [Fact]
@@ -49,6 +60,7 @@ public sealed class PrivateRulesTests
             using var key = Registry.CurrentUser.OpenSubKey(path);
             var bytes = Assert.IsType<byte[]>(key!.GetValue("RulesV1"));
             Assert.DoesNotContain("VLC.exe", System.Text.Encoding.UTF8.GetString(bytes));
+            Assert.DoesNotContain("Movie time", System.Text.Encoding.UTF8.GetString(bytes));
         }
         finally { Registry.CurrentUser.DeleteSubKey(path, false); }
     }

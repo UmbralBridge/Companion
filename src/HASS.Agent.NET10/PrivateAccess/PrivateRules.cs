@@ -4,7 +4,7 @@ namespace HASS.Agent.Companion.PrivateAccess;
 
 internal enum RuleKind { Off, Foreground, Running, Window, Media, Playing }
 
-internal sealed record LocalRule(RuleKind Kind = RuleKind.Off, string Text = "")
+internal sealed record LocalRule(RuleKind Kind = RuleKind.Off, string Text = "", string Name = "")
 {
     internal bool? Evaluate(string process, string window, string media, bool? playing, Func<string, bool?> running)
     {
@@ -26,6 +26,19 @@ internal sealed record LocalRule(RuleKind Kind = RuleKind.Off, string Text = "")
 internal sealed record PrivateRules(bool SendWindow, bool SendMedia, LocalRule[] Slots)
 {
     internal static PrivateRules Default => new(true, true, [new(), new(), new(), new()]);
+
+    internal Dictionary<string, string>? NamesFor(Dictionary<string, bool> results, bool supported)
+    {
+        if (!supported || results.Count == 0) return null;
+        var names = new Dictionary<string, string>();
+        for (int i = 0; i < Slots.Length; i++)
+        {
+            var key = $"rule_{i + 1}";
+            var name = Slots[i].Name.Trim();
+            if (results.ContainsKey(key) && name.Length > 0) names[key] = name;
+        }
+        return names.Count == 0 ? null : names;
+    }
 
     internal (string Window, string Media, Dictionary<string, bool> Rules) Report(
         bool unlocked, string process, string window, string media, bool? playing)

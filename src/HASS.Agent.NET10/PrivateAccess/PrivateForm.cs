@@ -24,7 +24,15 @@ internal sealed class PrivateForm : Form
     internal static string PreferredLanguage =>
         Microsoft.Win32.Registry.GetValue(LanguageKey, "Language", null) as string ?? Strings.SystemLanguage;
 
-    public PrivateForm(bool login = false)
+    private bool _exiting;
+
+    internal static bool StartInTray(bool login, bool reconnect, bool openWindow) =>
+        !openWindow && (login || reconnect);
+
+    internal static bool HideOnClose(CloseReason reason, bool exiting) =>
+        !exiting && reason == CloseReason.UserClosing;
+
+    public PrivateForm(bool login = false, bool openWindow = false)
     {
         Text = "HASS.Agent · " + Strings.Get("Private.Title");
         var scale = DeviceDpi / 96f;
@@ -234,7 +242,7 @@ internal sealed class PrivateForm : Form
             Connect(Settings);
         };
         var tray = CreatePrivateTray();
-        if (login && tray is not null)
+        if (tray is not null && StartInTray(login, reconnect, openWindow))
         {
             ShowInTaskbar = false;
             Opacity = 0;
@@ -245,7 +253,22 @@ internal sealed class PrivateForm : Form
             };
         }
         if (reconnect) Shown += (_, _) => Connect(Settings);
-        FormClosing += (_, _) => _stop?.Cancel();
+        FormClosing += (_, args) =>
+        {
+            if (tray is not null && HideOnClose(args.CloseReason, _exiting))
+            {
+                args.Cancel = true;
+                Hide();
+                return;
+            }
+            _stop?.Cancel();
+        };
+    }
+
+    private void ExitClient()
+    {
+        _exiting = true;
+        Close();
     }
 
     private NotifyIcon? CreatePrivateTray()
@@ -254,7 +277,7 @@ internal sealed class PrivateForm : Form
         if (icon is null) return null;
         var menu = new ContextMenuStrip();
         menu.Items.Add(Strings.Get("Tray.Open"), null, (_, _) => RestoreWindow());
-        menu.Items.Add(Strings.Get("Tray.Exit"), null, (_, _) => Close());
+        menu.Items.Add(Strings.Get("Tray.Exit"), null, (_, _) => ExitClient());
         var tray = new NotifyIcon { Icon = icon, Text = Text, ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += (_, _) => RestoreWindow();
         Resize += (_, _) =>
@@ -392,7 +415,7 @@ internal sealed class PrivateForm : Form
                 }
                 await PrivateUpdate.LaunchVerifiedAsync(path, verified.Release, PrivateUpdate.Launch, timeout.Token);
                 launched = true;
-                Close();
+                ExitClient();
             }
             catch (OperationCanceledException) when (timeout.IsCancellationRequested)
             {

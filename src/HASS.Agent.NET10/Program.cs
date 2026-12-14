@@ -139,7 +139,9 @@ internal static class Program
         }
         try
         {
-            Application.Run(new PrivateAccess.PrivateForm(args.Contains(StartupManager.LoginArgument, StringComparer.OrdinalIgnoreCase)));
+            Application.Run(new PrivateAccess.PrivateForm(
+                args.Contains(StartupManager.LoginArgument, StringComparer.OrdinalIgnoreCase),
+                args.Contains("--open-window", StringComparer.OrdinalIgnoreCase)));
         }
         finally
         {

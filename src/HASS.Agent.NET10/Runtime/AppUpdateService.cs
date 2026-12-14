@@ -226,6 +226,17 @@ internal static class AppUpdateService
         new(AppIdentity.DisplayName, installed, installed, false, ReleasesPage, null, null, DateTimeOffset.UtcNow, null);
 
     public static async Task<string> DownloadAsync(AppUpdateState update, string targetDirectory, UpdateProxy? proxy = null, CancellationToken cancellationToken = default)
+        => (await DownloadVerifiedAsync(update, targetDirectory, proxy, cancellationToken)).Path;
+
+    internal static string ReadSigningKey()
+    {
+        using var reader = new StreamReader(typeof(AppUpdateService).Assembly.GetManifestResourceStream("ForkPublicKey")
+            ?? throw new InvalidOperationException("Missing fork trust anchor."));
+        return reader.ReadToEnd().Trim();
+    }
+
+    internal static async Task<(string Path, ForkRelease Release)> DownloadVerifiedAsync(
+        AppUpdateState update, string targetDirectory, UpdateProxy? proxy, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(update.DownloadUrl) || string.IsNullOrWhiteSpace(update.AssetName)
             || !MatchesAsset(update.DownloadUrl, update.LatestVersion, update.AssetName))
@@ -242,9 +253,7 @@ internal static class AppUpdateService
             || update.AssetName != ForkRelease.InstallerName(update.LatestVersion))
             throw new InvalidOperationException("Only a newer fork installer can be installed.");
 
-        using var reader = new StreamReader(typeof(AppUpdateService).Assembly.GetManifestResourceStream("ForkPublicKey")
-            ?? throw new InvalidOperationException("Missing fork trust anchor."));
-        var publicKey = reader.ReadToEnd().Trim();
+        var publicKey = ReadSigningKey();
         if (publicKey.Length == 0) throw new InvalidOperationException("No fork signing key in this build.");
         var prefix = $"{ReleasesPage}/download/{update.LatestVersion}/";
         http.MaxResponseContentBufferSize = 16384;
@@ -269,7 +278,7 @@ internal static class AppUpdateService
             if (File.Exists(targetPath))
                 targetPath = Path.Combine(targetDirectory, $"{Path.GetFileNameWithoutExtension(release.Installer)}-{Guid.NewGuid():N}.exe");
             File.Move(temporary, targetPath);
-            return targetPath;
+            return (targetPath, release);
         }
         finally
         {

@@ -1,4 +1,5 @@
 using System.Net;
+using HASS.Agent.Companion.PrivateAccess;
 using HASS.Agent.Companion.Runtime;
 
 namespace HASS.Agent.Companion.Tests;
@@ -50,6 +51,12 @@ public class ForkUpdateTests
         Assert.True(result.UpdateAvailable);
         Assert.Equal(Page + "/tag/v10.15.0", result.ReleaseUrl);
         Assert.Equal(Page + "/download/v10.15.0/HASS.Agent.NET10-Setup-10.15.0.exe", result.DownloadUrl);
+        Assert.Equal("Private.NoInstaller", PrivateUpdate.BlockReason(result with { DownloadUrl = "https://example.org/setup.exe" }));
+        Assert.Equal("Private.NoInstaller", PrivateUpdate.BlockReason(result with { InstalledVersion = "10.15.0" }));
+        Assert.Equal("Private.NoInstaller", PrivateUpdate.BlockReason(result with { AssetName = null }));
+        Assert.Equal("Private.NoInstaller", PrivateUpdate.BlockReason(result with { LatestVersion = "v10.15.0-beta.1" }));
+        if (AppUpdateService.ReadSigningKey().Length == 0)
+            Assert.Contains(PrivateUpdate.BlockReason(result), new[] { "Private.NoKey", "Private.Unsupported" });
     }
 
     [Fact]

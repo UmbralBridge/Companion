@@ -173,11 +173,24 @@ internal sealed class PrivateForm : Form
     private void AddUpdateCheck(TableLayoutPanel fields)
     {
         var check = new Button { AutoSize = true, Text = Strings.Get("About.CheckUpdates") };
-        var result = new LinkLabel { AutoSize = true, MaximumSize = new Size(430, 0) };
+        var download = new Button { AutoSize = true, Visible = false, Text = Strings.Get("About.UpdateDownload") };
+        var result = new Label { AutoSize = true, MaximumSize = new Size(430, 0) };
+        AppUpdateState? candidate = null;
+        CancellationTokenSource? transfer = null;
         var timer = new System.Windows.Forms.Timer { Interval = (int)TimeSpan.FromHours(12).TotalMilliseconds };
-        fields.Controls.Add(check);
+        var actions = new FlowLayoutPanel { AutoSize = true, MaximumSize = new Size(440, 0) };
+        actions.Controls.AddRange([check, download]);
+        fields.Controls.Add(actions);
         fields.Controls.Add(result);
-        result.LinkClicked += (_, _) => Process.Start(new ProcessStartInfo(AppUpdateService.ReleasesPage) { UseShellExecute = true });
+        var notes = new LinkLabel { AutoSize = true, Text = Strings.Get("About.UpdateReleaseNotesLink") };
+        fields.Controls.Add(notes);
+        notes.LinkClicked += (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo(AppUpdateService.ReleasesPage) { UseShellExecute = true }); }
+            catch (Exception) { result.Text = AppUpdateService.ReleasesPage; }
+        };
+        download.Click += Download;
+        FormClosing += (_, _) => transfer?.Cancel();
         check.Click += Check;
         Shown += Check;
         timer.Tick += Check;
@@ -188,6 +201,8 @@ internal sealed class PrivateForm : Form
         {
             if (!check.Enabled) return;
             check.Enabled = false;
+            download.Visible = false;
+            candidate = null;
             result.Text = Strings.Get("About.CheckingUpdates");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var update = await AppUpdateService.CheckAsync(CompanionSettings.GetSoftwareVersion(), cancellationToken: timeout.Token);
@@ -196,6 +211,81 @@ internal sealed class PrivateForm : Form
             result.Text = update.Error is not null ? Strings.Get("About.UpdateCheckFailed")
                 : update.ReleaseUrl == AppUpdateService.ReleasesPage ? Strings.Get("About.NoReleasesYet")
                 : string.Format(Strings.Get(update.UpdateAvailable ? "About.UpdateHeading" : "About.NoUpdates"), update.LatestVersion);
+            if (!update.UpdateAvailable) return;
+            if (PrivateUpdate.BlockReason(update) is string reason)
+            {
+                result.Text += Environment.NewLine + Strings.Get(reason);
+                return;
+            }
+            candidate = update;
+            download.Visible = true;
+        }
+
+        async void Download(object? sender, EventArgs args)
+        {
+            if (transfer is not null)
+            {
+                transfer.Cancel();
+                return;
+            }
+            if (candidate is not { } update) return;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+            transfer = timeout;
+            check.Enabled = false;
+            download.Text = Strings.Get("Private.Cancel");
+            result.Text = Strings.Get("Private.Verifying");
+            DirectoryInfo? staging = null;
+            string? path = null;
+            bool launched = false;
+            try
+            {
+                staging = Directory.CreateTempSubdirectory("HASS.Agent-");
+                var verified = await AppUpdateService.DownloadVerifiedAsync(update, staging.FullName, null, timeout.Token);
+                path = verified.Path;
+                timeout.Token.ThrowIfCancellationRequested();
+                RestoreWindow();
+                if (MessageBox.Show(this, string.Format(Strings.Get("Private.InstallPrompt"), update.LatestVersion),
+                    AppIdentity.DisplayName, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                {
+                    result.Text = Strings.Get("Private.Cancelled");
+                    return;
+                }
+                await PrivateUpdate.LaunchVerifiedAsync(path, verified.Release, PrivateUpdate.Launch, timeout.Token);
+                launched = true;
+                Close();
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+            {
+                if (!IsDisposed) result.Text = Strings.Get("Private.Cancelled");
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                if (!IsDisposed) result.Text = Strings.Get("Private.Cancelled");
+            }
+            catch (Exception)
+            {
+                if (!IsDisposed) result.Text = Strings.Get("Private.InstallFailed");
+            }
+            finally
+            {
+                transfer = null;
+                if (!launched)
+                {
+                    try
+                    {
+                        if (path is not null) File.Delete(path);
+                        staging?.Delete();
+                    }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+                if (!IsDisposed)
+                {
+                    check.Enabled = true;
+                    download.Text = Strings.Get("About.UpdateDownload");
+                }
+            }
         }
     }
 

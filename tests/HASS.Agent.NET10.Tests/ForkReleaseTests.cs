@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using HASS.Agent.Companion.PrivateAccess;
 using HASS.Agent.Companion.Security;
 
 namespace HASS.Agent.Companion.Tests;
@@ -69,6 +70,40 @@ public class ForkReleaseTests
         void Verify() => ForkRelease.Verify(data, signature, pin, ForkRelease.Repo, Tag, Model.Installer, Now);
         if (MLDsa.IsSupported) Assert.Throws<CryptographicException>(Verify);
         else Assert.Throws<PlatformNotSupportedException>(Verify);
+    }
+
+    [Fact]
+    public async Task PrivateLaunchChecksTheFileAgainAndKeepsItLocked()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var directory = Directory.CreateTempSubdirectory();
+        var path = Path.Combine(directory.FullName, Model.Installer);
+        int launches = 0;
+        void Launch(string file)
+        {
+            Assert.Equal(path, file);
+            Assert.Throws<IOException>(() => File.OpenWrite(file));
+            launches++;
+        }
+
+        try
+        {
+            await File.WriteAllBytesAsync(path, Content, token);
+            await PrivateUpdate.LaunchVerifiedAsync(path, Model, Launch, token);
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                PrivateUpdate.LaunchVerifiedAsync(path, Model with { Expires = Now.AddDays(-1) }, Launch, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                PrivateUpdate.LaunchVerifiedAsync(path, Model, Launch, new CancellationToken(true)));
+            await File.WriteAllBytesAsync(path, "Installer"u8.ToArray(), token);
+            await Assert.ThrowsAsync<CryptographicException>(() =>
+                PrivateUpdate.LaunchVerifiedAsync(path, Model, Launch, token));
+            Assert.Equal(1, launches);
+        }
+        finally
+        {
+            File.Delete(path);
+            directory.Delete();
+        }
     }
 
     [Fact]

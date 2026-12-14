@@ -14,14 +14,30 @@ internal sealed class PrivateForm : Form
     private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(430, 0), Text = Strings.Get("Private.Hint") };
     private CancellationTokenSource? _stop;
 
+    private const string LanguageKey = @"HKEY_CURRENT_USER\Software\HASS.Agent.NET10\Private";
+    internal static string PreferredLanguage =>
+        Microsoft.Win32.Registry.GetValue(LanguageKey, "Language", null) as string ?? Strings.SystemLanguage;
+
     public PrivateForm()
     {
-        Text = Strings.Get("Private.Title");
+        Text = $"{AppIdentity.DisplayName} · {Strings.Get("Private.Title")}";
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         MaximizeBox = false;
         var fields = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(16) };
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 450));
+        var languages = new[] { Strings.SystemLanguage }.Concat(Strings.AvailableLanguages).ToArray();
+        var language = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top };
+        foreach (var code in languages)
+            language.Items.Add(code == Strings.SystemLanguage ? Strings.Get("General.SystemLanguage") : Strings.GetDisplayName(code));
+        language.SelectedIndex = Math.Max(0, Array.IndexOf(languages, PreferredLanguage));
+        language.SelectionChangeCommitted += (_, _) =>
+        {
+            Microsoft.Win32.Registry.SetValue(LanguageKey, "Language", languages[language.SelectedIndex]);
+            MessageBox.Show(this, Strings.Get("Msg.RestartRequired"), AppIdentity.DisplayName);
+        };
+        fields.Controls.Add(new Label { Text = Strings.Get("General.Language"), AutoSize = true });
+        fields.Controls.Add(language);
         foreach (var (name, field) in new[] { ("Server", _server), ("Token", _token), ("Code", _code) })
         {
             fields.Controls.Add(new Label { Text = Strings.Get("Private." + name), AutoSize = true });

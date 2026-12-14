@@ -11,7 +11,6 @@ using HASS.Agent.Companion.SystemService;
 using HASS.Agent.Companion.SystemStatus;
 using HASS.Agent.Companion.Localization;
 using HASS.Agent.Companion.Tray;
-using System.ServiceProcess;
 using System.Text.Json;
 using System.Windows.Forms;
 
@@ -50,14 +49,7 @@ internal static class Program
 
         if (args.Any(arg => string.Equals(arg, "--service", StringComparison.OrdinalIgnoreCase)))
         {
-            ServiceBase.Run(new CompanionWindowsService());
-            return;
-        }
-
-        // The kiosk task: at logon, when the app closed or crashed, and once a minute.
-        if (args.Any(arg => string.Equals(arg, "--kiosk-start", StringComparison.OrdinalIgnoreCase)))
-        {
-            StartForKiosk();
+            Environment.ExitCode = 1;
             return;
         }
 
@@ -78,23 +70,19 @@ internal static class Program
 
         InitializeWindowsForms();
 
-        // Load language early so elevated service commands show localized messages
-        LoadLanguageEarly();
+        Strings.Language = PrivateAccess.PrivateForm.PreferredLanguage;
 
-        // The Sendspin player's pairing token, for a script, Intune or a kiosk PC (no window).
-        if (Media.Sendspin.SendspinTokenCommand.Applies(args))
+        // Keep only installer maintenance commands. No service, kiosk or token setup.
+        if (IsMaintenance(args))
         {
-            Environment.ExitCode = Media.Sendspin.SendspinTokenCommand.Run(args);
+            CompanionServiceManager.TryHandleCommandLine(args);
             return;
         }
-
-        if (CompanionServiceManager.TryHandleCommandLine(args))
+        if (!IsPrivateLaunch(args))
         {
+            Environment.ExitCode = 1;
             return;
         }
-
-        // A kiosk user gets the tray app with nothing to open or close (KioskMode).
-        var kiosk = KioskMode.AppliesToCurrentUser();
 
         using var mutex = new Mutex(initiallyOwned: true, MutexName, out var isFirstInstance);
         if (!isFirstInstance && args.Any(arg => string.Equals(arg, "--await-exit", StringComparison.OrdinalIgnoreCase)))
@@ -106,12 +94,7 @@ internal static class Program
 
         if (!isFirstInstance)
         {
-            // --quiet: relaunch watchdogs may race an already-restarted instance.
-            // -ToastActivated: Windows starting the app for a pressed notification button;
-            // the running instance has it already.
-            // A kiosk user has the app started at logon twice (the kiosk task, and their own
-            // autostart if they had one) and has nothing to do with the note.
-            if (!kiosk && !args.Any(arg =>
+            if (!args.Any(arg =>
                     string.Equals(arg, "--quiet", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(arg, "-ToastActivated", StringComparison.OrdinalIgnoreCase)))
             {
@@ -125,8 +108,6 @@ internal static class Program
             return;
         }
 
-        // --exit comes from Setup and from the deploy of a build, which start the app again:
-        // the Sendspin player then says it is coming back, and keeps its place in its group.
         using var exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
         var exitRegistration = ThreadPool.RegisterWaitForSingleObject(
             exitEvent,
@@ -139,41 +120,43 @@ internal static class Program
             Timeout.InfiniteTimeSpan,
             executeOnlyOnce: false);
 
-        // Before AppPaths.Create, which already reads and copies files there.
+        // Private credentials and pairing are scoped to the Windows account.
         if (!SettingsAccess.CurrentUserCanUse(AppPaths.ConfigDirectoryPath))
         {
-            // The settings of this PC are limited to other users: say so once, then stay out.
             TellOnceAboutLimitedAccess();
+            exitRegistration.Unregister(null);
             return;
         }
 
-        // Still before AppPaths.Create: settings in a folder another user made, who is no
-        // administrator, are that user's, with the commands this app would run for this one.
         if (!SettingsAccess.IsOfThePc(AppPaths.ConfigDirectoryPath))
         {
-            // Nothing can be logged there. Said to someone who started the app, not at every
-            // start a watchdog or the kiosk task makes.
-            if (!kiosk && !args.Any(arg => string.Equals(arg, "--quiet", StringComparison.OrdinalIgnoreCase)))
-            {
-                MessageBox.Show(
-                    string.Format(Localization.Strings.Get("Access.FolderNotOfThePc"), AppPaths.ConfigDirectoryPath),
-                    AppIdentity.DisplayName,
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-            }
-
+            exitRegistration.Unregister(null);
+            if (!args.Contains("--quiet", StringComparer.OrdinalIgnoreCase))
+                MessageBox.Show(string.Format(Strings.Get("Access.FolderNotOfThePc"), AppPaths.ConfigDirectoryPath),
+                    AppIdentity.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-
-        if (args.Contains("--private", StringComparer.OrdinalIgnoreCase))
+        try
         {
-            if (!kiosk)
-            {
-                Application.Run(new PrivateAccess.PrivateForm());
-            }
-            return;
+            Application.Run(new PrivateAccess.PrivateForm());
         }
+        finally
+        {
+            exitRegistration.Unregister(null);
+        }
+    }
 
+    internal static bool IsPrivateLaunch(string[] args) => args.All(arg =>
+        arg.ToLowerInvariant() is "--private" or "--open-window" or "--quiet" or "--await-exit");
+
+    internal static bool IsMaintenance(string[] args) =>
+        args.Length > 0 && (args[0].ToLowerInvariant() is "--settings-access" or "--stop-service" or "--uninstall-service"
+            || (args.Length > 1 && args[0].Equals("--kiosk", StringComparison.OrdinalIgnoreCase)
+                && args[1].Equals("off", StringComparison.OrdinalIgnoreCase)));
+
+    // Keep the upstream implementation isolated from the private entry point for future merges.
+    private static void RunUpstreamTray(string[] args, bool kiosk, Mutex mutex, RegisteredWaitHandle exitRegistration)
+    {
         var paths = AppPaths.Create();
         if (kiosk)
         {

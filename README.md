@@ -1,4 +1,10 @@
-# HASS.Agent .NET10
+# HASS.Agent .NET10 · Private desktop
+
+Start the app normally and follow the [private access guide](docs/features/private-access.md). This fork uses only the private WebSocket connection. The service, MQTT and local API are disabled. Older shortcuts using `--private` remain compatible. Use a matching private integration and card. Home Assistant can read data in transit through its server. End-to-end encryption is not implemented.
+
+<details>
+<summary>Upstream reference and historical setup instructions for the conventional client</summary>
+
 
 ![Windows](https://img.shields.io/badge/Windows-10%202004%2B%20%7C%2011-0078D4?logo=windows&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
@@ -28,7 +34,7 @@ The .NET10 line starts at **version 10.0.0**. The classic client is a separate p
 
 > [Windows fork releases](https://github.com/genio720/HASS.Agent.NET10/releases) · [Integration fork releases](https://github.com/genio720/HASS.Agent.NET10-Integration/releases)
 >
-> The tray and service check this fork on their configured channel. Private mode checks stable releases at startup, every 12 hours and on request. It sends no Home Assistant token or PC state to GitHub. A release notice does not establish installer trust. Installation requires a fork manifest signed with the private key corresponding to the public key embedded at build time.
+> This fork checks stable releases on startup, every 12 hours and on request.
 
 ---
 
@@ -126,11 +132,16 @@ The full documentation is the website, **[hass-agent.com](https://hass-agent.com
 
 ---
 
+</details>
+
 ## Code Signing
 
 The Windows fork uses an ML-DSA-87 signature over a release manifest, with SHA-384 digests for the installer and archive. The signer checks both GitHub Actions Sigstore bundles before asking for the private key passphrase. The updater authenticates the manifest using its embedded public key, then verifies the installer bytes and version. Systems without native ML-DSA support and builds without a configured public key can check releases but cannot install them automatically.
 
 See [Fork release signing](FORK_SIGNING.md) for initial trust, publishing, verification and key recovery. These signatures are independent of Windows Authenticode. Windows can still display an unknown publisher warning.
+
+<details>
+<summary>Upstream privacy policy and history</summary>
 
 ## Privacy Policy
 
@@ -210,6 +221,8 @@ Older versions are in the [changelog](CHANGELOG.md).
 This is a project of its own, not the original LAB02 release line, and it is not affiliated with it. It began as a fork of HASS.Agent and has been developed independently since.
 
 The goal is a focused Windows/Home Assistant companion that keeps the useful HASS.Agent ideas, drops legacy weight, and is built around .NET 10, MQTT or the HA API, and a tray app/service split. The classic client stays with its own project; the integration keeps a [`legacy` branch](https://github.com/v1k70rk4/HASS.Agent.NET10-Integration/tree/legacy) for it.
+
+</details>
 
 ## License
 

@@ -53,8 +53,7 @@ Name: "hungarian"; MessagesFile: "compiler:Languages\Hungarian.isl"
 [CustomMessages]
 english.TaskAutostart=Start automatically on login
 english.TaskGroupStartup=Startup:
-english.TaskInstallService=Install and start the optional system service
-english.TaskGroupOptional=Optional components:
+english.PrivateServiceConflict=Remove the previous HASS.Agent system service before installing the private client.
 english.TaskCleanInstall=Clean install (remove existing settings, API key, and log files)
 english.TaskGroupAdvanced=Advanced:
 english.StatusFirewall=Configuring firewall...
@@ -70,8 +69,7 @@ english.KioskTaskNotEnabled=The kiosk mode task (HASS.Agent.NET10\Kiosk) could n
 
 hungarian.TaskAutostart=Automatikus indítás bejelentkezéskor
 hungarian.TaskGroupStartup=Indítás:
-hungarian.TaskInstallService=Opcionális rendszerszolgáltatás telepítése és indítása
-hungarian.TaskGroupOptional=Opcionális összetevők:
+hungarian.PrivateServiceConflict=A privát kliens telepítése előtt távolítsa el a korábbi HASS.Agent rendszerszolgáltatást.
 hungarian.TaskCleanInstall=Tiszta telepítés (meglévő beállítások, API kulcs és naplófájlok törlése)
 hungarian.TaskGroupAdvanced=Haladó:
 hungarian.StatusFirewall=Tűzfal beállítása...
@@ -88,7 +86,6 @@ hungarian.KioskTaskNotEnabled=A kioszk mód feladatát (HASS.Agent.NET10\Kiosk) 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:TaskGroupStartup}"
-Name: "installservice"; Description: "{cm:TaskInstallService}"; GroupDescription: "{cm:TaskGroupOptional}"; Flags: unchecked
 ; checkedonce: Setup remembers task selections across runs (UsePreviousTasks),
 ; so one past clean install would silently repeat on every later update.
 ; This keeps the task available but never pre-ticked on an upgrade.
@@ -111,12 +108,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#MyAppName} Local API"""; Flags: runhidden waituntilterminated; StatusMsg: "{cm:StatusFirewall}"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#MyAppName} Local API"" dir=in action=allow protocol=TCP localport=5115 profile=private program=""{app}\{#MyAppExeName}"" enable=yes"; Flags: runhidden waituntilterminated; StatusMsg: "{cm:StatusFirewall}"
-; The Sendspin player (off unless turned on in the app): Music Assistant connects to it on 8928
-; and finds it by mDNS on 5353. Our program only, private networks only, as the Local API.
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#MyAppName} Sendspin"""; Flags: runhidden waituntilterminated; StatusMsg: "{cm:StatusFirewall}"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#MyAppName} Sendspin"" dir=in action=allow protocol=TCP localport=8928 profile=private program=""{app}\{#MyAppExeName}"" enable=yes"; Flags: runhidden waituntilterminated; StatusMsg: "{cm:StatusFirewall}"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#MyAppName} Sendspin"" dir=in action=allow protocol=UDP localport=5353 profile=private program=""{app}\{#MyAppExeName}"" enable=yes"; Flags: runhidden waituntilterminated; StatusMsg: "{cm:StatusFirewall}"
 
 [UninstallRun]
 ; Removes the kiosk task and group, and gives the kiosk users their write access back.
@@ -396,6 +388,11 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  if IsServiceInstalled() then
+  begin
+    Result := CustomMessage('PrivateServiceConflict');
+    Exit;
+  end;
   case KioskTaskState() of
     1:
       begin
@@ -482,32 +479,7 @@ begin
         MsgBox(CustomMessage('SettingsFolderNotSafe'), mbError, MB_OK);
     end;
 
-    { Before the service starts: it reads this note on start and removes it once the
-      update is reported. A value of the app's key under HKLM, which only administrators
-      and SYSTEM may write (a file in the settings folder, which every user may write,
-      could be a link, and the note would be written through it). Only for a PC with the
-      service, which is the one that reads it: it must not wait for a service installed
-      some day and report an update from long ago. }
-    if (PreviousVersion <> '') and (PreviousVersion <> '{#MyAppVersion}')
-       and (ExistingServiceInstalled or WizardIsTaskSelected('installservice')) then
-    begin
-      { The files are in place by now, so a note that could not be written is logged, not
-        made into a failed install: at worst this one update goes unreported. }
-      if not RegWriteStringValue(HKLM64, 'SOFTWARE\HASS.Agent.NET10', 'UpdatedFrom', PreviousVersion) then
-        Log('The note of the version this install replaced could not be written; the service may not report this update.');
-    end;
-
-    { Installing the service keeps what an administrator approved for it before
-      (service-policy.json next to the program), so an update keeps everything working.
-      Anything new in the settings waits for the approval prompt in the app. }
-    if SettingsFolderSafe and (ExistingServiceInstalled or WizardIsTaskSelected('installservice')) then
-    begin
-      if RunApp('--install-service --quiet') <> 0 then
-        Log('The service was not installed or not started.');
-    end;
-
-    { As the user who started the setup, not with its administrator rights: the app runs
-      the commands in the settings, which other users may be able to write. }
+    { Launch the private client as the original user. }
     if SettingsFolderSafe and (not IsSilentUpdate()) then
       ExecAsOriginalUser(ExpandConstant('{app}\{#MyAppExeName}'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
   end;

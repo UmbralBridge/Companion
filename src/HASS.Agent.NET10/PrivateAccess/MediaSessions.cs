@@ -42,21 +42,32 @@ internal sealed class MediaSessions
     private readonly Dictionary<Session, string> _ids = [];
     private readonly Dictionary<string, long> _last = [];
     private long _sequence;
-    private VideoControl _decoder;
-    private string? _decoderId;
+    private sealed record DecoderSession(string Id, string Name, string CaptionHash);
+    private readonly Dictionary<VideoControl, DecoderSession> _decoders = [];
+    internal bool HasDecoders => _decoders.Count > 0;
 
     internal void Clear()
     {
         _ids.Clear();
         _last.Clear();
-        _decoder = default;
-        _decoderId = null;
+        _decoders.Clear();
     }
 
     internal static string Label(string source)
     {
         var name = source.Split('!', 2)[0].Split('\\', '/').Last();
         if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+        // Packaged apps expose Publisher.Product_publisherId!App.
+        var suffix = name.LastIndexOf('_');
+        if (suffix > 0 && name.Length - suffix == 14 && name[(suffix + 1)..].All(char.IsAsciiLetterOrDigit))
+        {
+            name = name[..suffix];
+            var dot = name.IndexOf('.');
+            if (dot >= 0 && dot + 1 < name.Length) name = name[(dot + 1)..];
+            if (name.Length > 6 && name.EndsWith("modern", StringComparison.OrdinalIgnoreCase)
+                && char.IsAsciiDigit(name[^7])) name = name[..^6];
+        }
+        if (name.Length <= 3 && name.All(char.IsAsciiLetter)) name = name.ToUpperInvariant();
         return Clip(new string(name.Where(c => !char.IsControl(c)).ToArray()).Trim(), 64);
     }
 
@@ -108,18 +119,54 @@ internal sealed class MediaSessions
         return players;
     }
 
-    internal void AddDecoder(List<Player> players, VideoControl target, bool? decoding, string process)
+    internal static string ContentTitle(string caption, string player)
     {
-        var hasNative = players.Any(p => p.Foreground);
-        if (target != _decoder || !target.Available || hasNative)
+        var split = caption.LastIndexOf(" - ", StringComparison.Ordinal);
+        if (split <= 0 || player.Length == 0) return caption;
+        var tail = caption[(split + 3)..].Trim();
+        return tail.Equals(player, StringComparison.OrdinalIgnoreCase) ||
+            tail.EndsWith(" " + player, StringComparison.OrdinalIgnoreCase) ? caption[..split] : caption;
+    }
+
+    internal void UpdateDecoders(List<Player> players, VideoControl foreground, string process,
+        Func<VideoControl, bool> advancing, Func<VideoControl, string?> caption, bool shareCaption)
+    {
+        // GPU counters identify a process, not individual windows within that process.
+        var targets = _decoders.Keys.ToList();
+        if (foreground.Available && !_decoders.ContainsKey(foreground) && advancing(foreground))
         {
-            _decoderId = null;
-            _decoder = target;
+            foreach (var old in targets.Where(t => t.ProcessId == foreground.ProcessId))
+                _decoders.Remove(old);
+            targets.RemoveAll(t => t.ProcessId == foreground.ProcessId);
+            targets.Add(foreground);
         }
-        if (!target.Available || hasNative || decoding is null) return;
-        if (decoding.Value) _decoderId ??= Guid.NewGuid().ToString("N");
-        if (_decoderId is not null)
-            players.Add(new(_decoderId, Label(process), "video", decoding.Value, true, true, Decoder: target));
+        foreach (var target in targets)
+        {
+            var focused = target == foreground;
+            _decoders.TryGetValue(target, out var previous);
+            var name = focused ? Label(process) : previous!.Name;
+            var text = caption(target);
+            if (text is null || name.Length == 0 || (!focused && string.IsNullOrWhiteSpace(text)) ||
+                players.Any(p => !p.Decoder.Available && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            {
+                _decoders.Remove(target);
+                continue;
+            }
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(text)));
+            var playing = advancing(target);
+            if (previous?.CaptionHash != hash)
+            {
+                _decoders.Remove(target);
+                if (!focused || !playing) continue;
+                previous = new(Guid.NewGuid().ToString("N"), name, hash);
+                _decoders[target] = previous;
+            }
+            players.Add(new(previous.Id, name, "video", playing, focused, focused, Decoder: target)
+            {
+                Title = shareCaption ? ContentTitle(text, name) : ""
+            });
+        }
     }
 
     internal Player[] Rank(List<Player> players)

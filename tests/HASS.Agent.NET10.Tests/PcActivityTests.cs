@@ -5,6 +5,23 @@ namespace HASS.Agent.Companion.Tests;
 
 public class PcActivityTests
 {
+    [Fact]
+    public void SessionEndKeepsOnlyRecentRequestsAndIgnoresCancelledEvents()
+    {
+        using var monitor = new SessionEndMonitor();
+        var now = DateTime.UtcNow;
+        Assert.Equal("unknown", monitor.Recent(now));
+        monitor.Observe(now, "Apagar");
+        Assert.Equal("shutdown", monitor.Recent(now.AddSeconds(2)));
+        monitor.Cancel(now.AddSeconds(3));
+        monitor.Observe(now.AddSeconds(1), "Apagar");
+        Assert.Equal("unknown", monitor.Recent(now.AddSeconds(4)));
+        monitor.Observe(now.AddSeconds(5), "Reinicio");
+        monitor.Observe(now.AddSeconds(4), "Apagar");
+        Assert.Equal("restart", monitor.Recent(now.AddSeconds(6)));
+        Assert.Equal("unknown", monitor.Recent(now.AddSeconds(36)));
+    }
+
     [Theory]
     [InlineData("Apagar", "shutdown")]
     [InlineData("power off", "shutdown")]

@@ -43,17 +43,82 @@ public class MediaSessionsTests
         Assert.True(detector.IsDecoding(target));
         Assert.False(detector.IsDecoding(new((IntPtr)2, 12)));
         List<Player> players = [];
-        tracker.AddDecoder(players, target, false, "player");
+        tracker.UpdateDecoders(players, target, "player", _ => false, _ => "Clip", true);
         Assert.Empty(players);
-        tracker.AddDecoder(players, target, true, "player");
+        tracker.UpdateDecoders(players, target, "player", detector.IsDecoding, _ => "Clip", true);
         var id = Assert.Single(players).Id;
         players.Clear();
-        tracker.AddDecoder(players, target, false, "player");
+        tracker.UpdateDecoders(players, target, "player", _ => false, _ => "Clip", true);
         Assert.Equal(id, Assert.Single(players).Id);
         Assert.False(players[0].Playing);
         tracker.Clear();
         players.Clear();
-        tracker.AddDecoder(players, target, false, "player");
+        tracker.UpdateDecoders(players, target, "player", _ => false, _ => "Clip", true);
         Assert.Empty(players);
+    }
+
+    [Fact]
+    public void PausedVideoSurvivesFocusChangesWithoutRedirectingCommandsOrSharingAnotherWindow()
+    {
+        var tracker = new MediaSessions();
+        var target = new VideoControl((IntPtr)42, 23);
+        var song = new Player("song", "music", "music", false, true);
+        Player[] Sample(bool focus, bool playing, bool share, string? title = "Episode - Player")
+        {
+            List<Player> players = [song with { Foreground = !focus }];
+            tracker.UpdateDecoders(players, focus ? target : default, focus ? "Player" : "other",
+                _ => playing, _ => title, share);
+            return tracker.Rank(players);
+        }
+        var id = Sample(true, true, true)[0].Id;
+        var background = Sample(false, false, true);
+        Assert.Equal(2, background.Length);
+        Assert.Equal("song", background[0].Id);
+        Assert.Equal(id, background[1].Id);
+        Assert.Equal("Episode", background[1].Title);
+        Assert.Null(MediaSessions.Command(background, id));
+        var restored = Sample(true, false, false);
+        Assert.Equal(id, restored[0].Id);
+        Assert.Empty(restored[0].Title);
+        Assert.True(restored[0].Toggle);
+        Assert.Equal("paused", restored[0].State);
+        Assert.Single(Sample(false, false, true, "Different content"));
+        Assert.Single(Sample(true, false, true));
+        Assert.NotEqual(id, Sample(true, true, true)[0].Id);
+        Assert.Single(Sample(false, false, true, null));
+    }
+
+    [Theory]
+    [InlineData("Resolute.foobar2000modern_cg7j1awqsza28!App", "foobar2000")]
+    [InlineData("vlc.exe", "VLC")]
+    [InlineData("Other.App.exe", "Other.App")]
+    public void DisplayNames(string source, string expected) => Assert.Equal(expected, MediaSessions.Label(source));
+
+    [Fact]
+    public void BackgroundVideoRetainsItsOwnCaptionAndNativeSessionTakesOver()
+    {
+        var tracker = new MediaSessions();
+        var target = new VideoControl((IntPtr)42, 23);
+        List<Player> players = [];
+        tracker.UpdateDecoders(players, target, "player", _ => true, _ => "Clip - Player", true);
+        var id = Assert.Single(players).Id;
+        players.Clear();
+        tracker.UpdateDecoders(players, default, "browser", _ => true, _ => "Clip - Player", true);
+        Assert.Equal(id, Assert.Single(players).Id);
+        Assert.Equal("Clip", players[0].Title);
+        Assert.True(players[0].Playing);
+        Assert.False(players[0].Toggle);
+        players.Clear();
+        players.Add(new("native", "Player", "video", true, true));
+        tracker.UpdateDecoders(players, target, "player", _ => true, _ => "Clip - Player", true);
+        Assert.Equal("native", Assert.Single(players).Id);
+        Assert.False(tracker.HasDecoders);
+    }
+
+    [Fact]
+    public void StripOnlyPlayerSuffix()
+    {
+        Assert.Equal("Show - 02", MediaSessions.ContentTitle("Show - 02 - Reproductor multimedia VLC", "VLC"));
+        Assert.Equal("Show - 02", MediaSessions.ContentTitle("Show - 02", "VLC"));
     }
 }

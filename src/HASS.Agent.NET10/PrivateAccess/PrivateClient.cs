@@ -156,7 +156,7 @@ internal sealed class PrivateClient : IDisposable
             var kind = players.Where(p => p.Playing).OrderByDescending(p => p.Kind == "video")
                 .ThenByDescending(p => p.Kind != "music").FirstOrDefault()?.Kind;
             bool? decoding = false, audible = false;
-            var needsProbe = unlocked && (!sessionPlaying || kind == "music");
+            var needsProbe = unlocked && (!sessionPlaying || kind == "music" || sessions.HasDecoders);
             Dictionary<string, long>? decoders = null;
             if (needsProbe)
             {
@@ -190,7 +190,10 @@ internal sealed class PrivateClient : IDisposable
                 (title, process) = SystemMetricsService.ReadActiveWindow();
                 if (VideoControl.Foreground(decoders) != target) target = default;
             }
-            sessions.AddDecoder(players, target, decoding == true ? video.IsDecoding(target) : decoding, process);
+            if (unlocked && decoders is not null)
+                sessions.UpdateDecoders(players, target, process, video.IsDecoding,
+                    window => window.Matches(decoders) ? window.Caption() : null,
+                    options.Rules.SendMedia && options.Rules.SendWindow);
             var ranked = sessions.Rank(players);
             var listed = ranked.Take(16).ToArray();
             var playback = unlocked ? PlaybackState.Resolve(native, kind ?? listed.FirstOrDefault()?.Kind, decoding, audible, options.Music) : default;
@@ -214,7 +217,8 @@ internal sealed class PrivateClient : IDisposable
                 playing = null;
             }
             var shareSessions = supportsSessions && unlocked;
-            var media = MediaSessions.Clip(selected?.Title ?? "", 512);
+            // Window-derived titles stay in the owner-only session list.
+            var media = MediaSessions.Clip(selected?.Decoder.Available == true ? "" : selected?.Title ?? "", 512);
             var usage = state == "awake"
                 ? activity.Classify(locked, SystemMetricsService.ReadIdleTimeSeconds(),
                     playback, Environment.TickCount64, options.Hold, options.Minutes)
@@ -238,7 +242,7 @@ internal sealed class PrivateClient : IDisposable
                 {
                     id = p.Id, player = p.Name, kind = p.Kind, state = p.State, toggle = p.Toggle,
                     title = options.Rules.SendMedia ? MediaSessions.Clip(p.Title, 160) : "",
-                    use_window = p.Decoder.Available && options.Rules.SendMedia && options.Rules.SendWindow
+                    use_window = p.Decoder.Available && p.Foreground && options.Rules.SendMedia && options.Rules.SendWindow
                 }).ToArray() : null,
                 can_toggle = supportsControls ? (bool?)(selected?.Toggle == true) : null
             }, timeout.Token);

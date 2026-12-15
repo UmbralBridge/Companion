@@ -29,6 +29,20 @@ internal readonly record struct VideoControl(IntPtr Window, uint ProcessId)
         return new(window, pid);
     }
 
+    internal string? Caption()
+    {
+        // Never follow a window handle that has been reassigned to a different process.
+        GetWindowThreadProcessId(Window, out var pid);
+        if (pid != ProcessId) return null;
+        var text = new System.Text.StringBuilder(512);
+        GetWindowText(Window, text, text.Capacity);
+        GetWindowThreadProcessId(Window, out pid);
+        return pid == ProcessId ? text.ToString() : null;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int length);
+
     internal bool Toggle()
     {
         const uint wmAppCommand = 0x0319;

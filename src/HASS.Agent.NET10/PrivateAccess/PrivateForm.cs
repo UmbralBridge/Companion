@@ -20,6 +20,7 @@ internal sealed class PrivateForm : Form
     private string? _savedServer;
     private CancellationTokenSource? _stop;
     private PrivateClient? _client;
+    private readonly SessionEndMonitor _sessionEnd = new();
 
     private const string LanguageKey = @"HKEY_CURRENT_USER\Software\HASS.Agent.NET10\Private";
     internal static string PreferredLanguage =>
@@ -254,18 +255,38 @@ internal sealed class PrivateForm : Form
             };
         }
         if (reconnect) Shown += (_, _) => Connect(Settings);
+        Disposed += (_, _) => _sessionEnd.Dispose();
+        _sessionEnd.Start();
         FormClosing += (_, args) =>
         {
+            // WinForms raises FormClosing during WM_QUERYENDSESSION, before confirmation.
+            if (args.CloseReason == CloseReason.WindowsShutDown) return;
             if (tray is not null && HideOnClose(args.CloseReason, _exiting))
             {
                 args.Cancel = true;
                 Hide();
                 return;
             }
-            _client?.Disconnect(args.CloseReason == CloseReason.WindowsShutDown
-                ? PowerSignals.EndReason() : _exiting ? "manual" : "unknown");
+            _client?.Disconnect(_exiting ? "manual" : "unknown");
             _stop?.Cancel();
         };
+    }
+
+    protected override void WndProc(ref Message message)
+    {
+        const int wmEndSession = 0x0016;
+        if (message.Msg == wmEndSession)
+        {
+            if (message.WParam == IntPtr.Zero)
+                _sessionEnd.Cancel(DateTime.UtcNow);
+            else
+            {
+                // Nonzero flags can mean logoff or closing just this application.
+                _client?.Disconnect(message.LParam == IntPtr.Zero ? _sessionEnd.Confirm() : "unknown");
+                _stop?.Cancel();
+            }
+        }
+        base.WndProc(ref message);
     }
 
     private void ExitClient()

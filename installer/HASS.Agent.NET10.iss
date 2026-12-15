@@ -31,6 +31,11 @@ SetupIconFile=..\src\HASS.Agent.NET10\Assets\hassagent.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+WizardSizePercent=115,115
+WizardResizable=yes
+LanguageDetectionMethod=uilanguage
+UsePreviousLanguage=no
+ShowLanguageDialog=no
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -48,9 +53,31 @@ SignedUninstaller=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "hungarian"; MessagesFile: "compiler:Languages\Hungarian.isl"
 
 [CustomMessages]
+english.TaskPower=Pair the physical PC with Home Assistant (optional power service)
+english.PowerError=Could not configure the power service. Use the default Program Files folder and retry.
+hungarian.TaskPower=A fizikai gép párosítása a Home Assistanttal (opcionális energiafigyelő szolgáltatás)
+hungarian.PowerError=Az energiafigyelő szolgáltatás beállítása sikertelen. Használd az alapértelmezett Program Files mappát.
+spanish.TaskPower=Vincular el equipo físico con Home Assistant (servicio de energía opcional)
+spanish.PowerError=No se pudo configurar el servicio de energía. Usa la carpeta predeterminada de Archivos de programa y vuelve a intentarlo.
+spanish.TaskAutostart=Iniciar automáticamente al abrir sesión
+spanish.TaskGroupStartup=Inicio
+spanish.PrivateServiceConflict=Desinstala el servicio anterior de HASS.Agent antes de instalar el cliente privado.
+spanish.TaskCleanInstall=Instalación limpia (eliminar ajustes anteriores, clave de API y registros)
+spanish.TaskGroupAdvanced=Opciones avanzadas
+spanish.StatusFirewall=Configurando el firewall…
+spanish.TaskGroupAccess=¿Quién puede usar la configuración compartida anterior de HASS.Agent?
+spanish.TaskAccessMe=Solo yo
+spanish.TaskAccessAll=Todos los usuarios de este PC
+spanish.UninstallSettings=¿Quieres eliminar también la configuración anterior?%n%nPuede incluir el token de Home Assistant, la contraseña de MQTT y la clave de API. Consérvala solo si vas a reinstalar HASS.Agent .NET10.
+spanish.AccessUserUnknown=No se pudo identificar al usuario que inició la instalación. Solo %1 tendrá acceso a la configuración compartida anterior.
+spanish.AccessFailed=No se pudo limitar el acceso a la configuración anterior. Todos los usuarios del PC pueden acceder a ella.
+spanish.SettingsFolderNotSafe=Otro usuario mantiene abierta la carpeta de configuración de ProgramData. Por seguridad no se iniciaron la aplicación ni el servicio. Cierra las demás sesiones o reinicia el PC y vuelve a ejecutar el instalador.
+spanish.KioskTaskNotDisabled=No se pudo pausar el modo quiosco para actualizar los archivos. Desactívalo y vuelve a intentarlo.
+spanish.KioskTaskNotEnabled=No se pudo reactivar el modo quiosco. Actívalo en el Programador de tareas.
 english.TaskAutostart=Start automatically on login
 english.TaskGroupStartup=Startup:
 english.PrivateServiceConflict=Remove the previous HASS.Agent system service before installing the private client.
@@ -84,6 +111,7 @@ hungarian.KioskTaskNotDisabled=A kioszk mód feladatát (HASS.Agent.NET10\Kiosk)
 hungarian.KioskTaskNotEnabled=A kioszk mód feladatát (HASS.Agent.NET10\Kiosk) nem sikerült visszakapcsolni. Amíg nincs bekapcsolva, a kioszk-felhasználóknál bezárás után nem jön vissza az alkalmazás.%n%nKapcsold be a Feladatütemezőben, vagy mentsd el újra a kioszk módot a HASS.Agentben: Szolgáltatás, Kioszk mód.
 
 [Tasks]
+Name: "powerpair"; Description: "{cm:TaskPower}"; GroupDescription: "{cm:TaskGroupStartup}"; Flags: unchecked checkedonce
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:TaskGroupStartup}"
 ; checkedonce: Setup remembers task selections across runs (UsePreviousTasks),
@@ -131,6 +159,7 @@ var
   TrayWasRunning: Boolean;
   PreviousVersion: string;
   KioskTaskDisabled: Boolean;
+  PowerStopped: Boolean;
 
 { The version this setup replaces, from its own uninstall entry. The agent reports a
   finished update to Home Assistant ("updated from X to Y"); when nobody is logged in the
@@ -385,9 +414,25 @@ end;
   off, there is nothing to do, and it is left as it is. A task that is on and cannot be
   paused, or whose file cannot be read, stops Setup before anything is changed.
   DeinitializeSetup turns back on only what was paused here, also when the install failed. }
+function PowerInstalled(): Boolean;
+begin
+  Result := RegKeyExists(HKLM64, 'SYSTEM\CurrentControlSet\Services\HASS.Agent.NET10.Power');
+end;
+
+function PowerPairRequested(): Boolean;
+begin
+  Result := (not WizardSilent()) and (not IsSilentUpdate()) and WizardIsTaskSelected('powerpair');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  if (PowerInstalled() or PowerPairRequested()) and
+     (CompareText(ExpandConstant('{app}'), ExpandConstant('{autopf}\{#MyAppName}')) <> 0) then
+  begin
+    Result := CustomMessage('PowerError');
+    Exit;
+  end;
   if IsServiceInstalled() then
   begin
     Result := CustomMessage('PrivateServiceConflict');
@@ -442,6 +487,18 @@ begin
   StopRunningTrayApp();
 end;
 
+procedure RestorePower();
+begin
+  if not PowerStopped then Exit;
+  if RunHidden(ExpandConstant('{sys}\sc.exe'), 'start "HASS.Agent.NET10.Power"') then
+    PowerStopped := False
+  else
+  begin
+    Log('Power service could not be restarted.');
+    if not WizardSilent() then MsgBox(CustomMessage('PowerError'), mbError, MB_OK);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -450,6 +507,11 @@ begin
   if CurStep = ssInstall then
   begin
     PreviousVersion := ReadPreviousVersion();
+    if PowerInstalled() then
+    begin
+      if RunApp('--stop-power') <> 0 then RaiseException(CustomMessage('PowerError'));
+      PowerStopped := True;
+    end;
     ExistingServiceInstalled := IsServiceInstalled();
     TrayWasRunning := IsTrayRunning();
     StopRunningApps(ExistingServiceInstalled);
@@ -479,6 +541,17 @@ begin
         MsgBox(CustomMessage('SettingsFolderNotSafe'), mbError, MB_OK);
     end;
 
+    { Setup never sees the secret. The elevated pairing dialog creates the
+      service only after obtaining its own machine-only credential. }
+    if SettingsFolderSafe and PowerPairRequested() then
+    begin
+      if not Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--pair-power', '',
+          SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode) or ((ResultCode <> 0) and (ResultCode <> 3)) then
+        MsgBox(CustomMessage('PowerError'), mbError, MB_OK)
+      else if ResultCode = 0 then
+        PowerStopped := False;
+    end;
+    RestorePower();
     { Launch the private client as the original user. }
     if SettingsFolderSafe and (not IsSilentUpdate()) then
       ExecAsOriginalUser(ExpandConstant('{app}\{#MyAppExeName}'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
@@ -487,6 +560,7 @@ end;
 
 procedure DeinitializeSetup();
 begin
+  RestorePower();
   { Whatever became of the install, the kiosk users get their app back from the task; when
     the task cannot be turned on again, that is said, not left to be found out. Once on, it
     is run right away: Setup ended the kiosk users' apps, which leaves nothing in the event
@@ -518,6 +592,11 @@ begin
     kiosk user's too, since the uninstaller runs as administrator. }
   if CurUninstallStep = usAppMutexCheck then
   begin
+    if PowerInstalled() and (RunApp('--remove-power') <> 0) then
+    begin
+      Log('Failed to remove power service.');
+      if not UninstallSilent() then MsgBox(CustomMessage('PowerError'), mbError, MB_OK);
+    end;
     if KioskTaskState() <> 0 then
     begin
       if not RunHidden(ExpandConstant('{sys}\schtasks.exe'), '/Delete /TN "' + KioskTask + '" /F') then

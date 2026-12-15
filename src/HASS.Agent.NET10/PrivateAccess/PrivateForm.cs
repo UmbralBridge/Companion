@@ -58,6 +58,8 @@ internal sealed class PrivateForm : Form
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             left.Anchor = AnchorStyles.Left;
+            left.Margin = Padding.Empty;
+            right.Margin = new Padding(Dp(8), 0, 0, 0);
             right.Padding = new Padding(Dp(8), Dp(3), Dp(8), Dp(3));
             bar.Controls.Add(left);
             bar.Controls.Add(right);
@@ -70,14 +72,19 @@ internal sealed class PrivateForm : Form
             var page = new TabPage(Strings.Get("Private." + title)) { AutoScroll = true, UseVisualStyleBackColor = true };
             var panel = new TableLayoutPanel
             {
-                Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, Padding = new Padding(Dp(14))
+                Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, Padding = new Padding(Dp(16), Dp(12), Dp(16), Dp(16))
             };
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             panel.ControlAdded += (_, args) =>
             {
                 if (args.Control is not { } control) return;
-                control.Margin = new Padding(Dp(3), Dp(4), Dp(3), Dp(6));
-                if (control is Label or CheckBox or FlowLayoutPanel) control.MaximumSize = new Size(Dp(460), 0);
+                control.Margin = new Padding(0, Dp(4), 0, Dp(control is Label ? 2 : 8));
+                if (control is Label or CheckBox or FlowLayoutPanel)
+                {
+                    void FitWidth() => control.MaximumSize = new Size(Math.Max(Dp(120), panel.ClientSize.Width - panel.Padding.Horizontal), 0);
+                    panel.ClientSizeChanged += (_, _) => FitWidth();
+                    FitWidth();
+                }
                 if (control is Button) control.Padding = new Padding(Dp(5), Dp(2), Dp(5), Dp(2));
             };
             page.Controls.Add(panel);

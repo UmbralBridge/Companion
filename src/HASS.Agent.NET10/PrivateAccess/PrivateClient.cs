@@ -117,7 +117,7 @@ internal sealed class PrivateClient : IDisposable
         }
     }
 
-    private async Task<JsonElement> ConnectAsync(Uri endpoint, object hello, Action authenticating, CancellationToken stop)
+    internal async Task<JsonElement> ConnectAsync(Uri endpoint, object hello, Action authenticating, CancellationToken stop)
     {
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
@@ -128,6 +128,12 @@ internal sealed class PrivateClient : IDisposable
             await SendAsync(hello, timeout.Token);
             return await ReceiveAsync("device_ok", timeout.Token);
         }
+    }
+
+    internal async Task SendPowerAsync(string state, CancellationToken stop)
+    {
+        await SendAsync(new { type = "power", @event = state }, stop);
+        await ReceiveAsync("power_ok", stop);
     }
 
     private async Task ReportAsync(string device, bool supportsNames, bool supportsControls, bool supportsPlayback, bool supportsSessions, PowerSignals power, MonitorPowerStateService monitor,

@@ -1,9 +1,19 @@
 # Private access (preview)
 
-Start HASS.Agent normally. The private desktop is the only connection mode. Existing shortcuts with `--private` still work. Windows beta 3 works with integration 10.15.0-beta.2. Remove the legacy Windows service before upgrading and stop any other publisher that exposes the same PC. Existing Home Assistant history and retained MQTT messages are unaffected.
+Install the matching experimental integration first. Remove the legacy Windows service before upgrading. Existing shortcuts with `--private` still work.
+
+## Physical PC (experimental)
+
+Use the default Program Files folder and select **Pair the physical PC** in interactive Setup. In **Private PCs**, select **Pair physical PC** and enter the HTTPS origin and two-minute code directly in the Windows dialog. Skipping leaves existing pairings unchanged. Silent updates never prompt for or replace a pairing. Rerun interactive Setup to replace a revoked machine credential. Uninstall removes the Windows service and local machine credential. Remove the old card entry separately.
+
+`HASS.Agent.NET10.Power` runs as LocalService, with access to the machine DPAPI blob restricted to the service SID, administrators and SYSTEM. It starts before login. It reports power events and renews its availability every three seconds. It accepts no commands. Each desktop account retains its own pairing.
+
+The optional Wininit ETW listener requires Windows 11 build 22621 or later. Only version 0 event 55 flag combinations observed in the hybrid shutdown and restart probes are recognized. They indicate intent and expire after 15 seconds. A resume clears the intent immediately. A missing event or network loss cannot prove an actual shutdown. Check normal suspend, cancelled shutdown, full shutdown, fast startup and restart on a test PC before relying on automation.
+
+## Personal session
 
 1. Enter your Home Assistant HTTPS origin, including the port if needed. Windows must trust its certificate. Choose **Save settings** to remember the address before pairing. No code is stored.
-2. Sign in to Home Assistant with your usual account. Choose **Pair a PC** on your private card and enter your own one-time code within two minutes. No account token is needed.
+2. Sign in to Home Assistant with your usual account. Choose **Pair my session** on your private card and enter your own one-time code within two minutes. No account token is needed.
 3. To keep this pairing, select **Save and connect on startup**, choose **Save settings** and then **Connect**. Without saving, the credential lasts only for this session. Unpair the old entry before pairing again. A new pairing creates a new device ID, so check your automation references.
 4. Upgrade the integration first. Version 10.15.0-beta.1 does not support this device protocol. When migrating, unpair the old PC and revoke its old token in Home Assistant. Windows ignores legacy tokens and deletes the old profile when saving the new connection.
 

@@ -1,6 +1,6 @@
 # HASS.Agent .NET10 · Private desktop
 
-Start the app normally and follow the [private access guide](docs/features/private-access.md). This fork uses only the private WebSocket connection. The service, MQTT and local API are disabled. Older shortcuts using `--private` remain compatible. Use a matching private integration and card. Home Assistant can read data in transit through its server. End-to-end encryption is not implemented.
+Start the app normally and follow the [private access guide](docs/features/private-access.md). This branch adds an optional machine power service over the private WebSocket. The legacy service, MQTT and local API remain disabled. Older shortcuts using `--private` remain compatible. Use a matching private integration and card. Home Assistant can read data in transit through its server. End-to-end encryption is not implemented.
 
 <details>
 <summary>Upstream reference and historical setup instructions for the conventional client</summary>

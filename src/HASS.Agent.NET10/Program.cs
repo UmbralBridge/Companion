@@ -25,6 +25,12 @@ internal static class Program
     private static void Main()
     {
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        if (args is ["--power-service"] or ["--stop-power"] or ["--remove-power"] or ["--pair-power"])
+        {
+            if (args[0] == "--pair-power") InitializeWindowsForms();
+            Environment.ExitCode = PowerService.PowerSetup.Run(args[0]);
+            return;
+        }
         if (args.Any(arg => string.Equals(arg, "--exit", StringComparison.OrdinalIgnoreCase)))
         {
             SignalExistingInstanceToExit();
@@ -72,7 +78,7 @@ internal static class Program
 
         Strings.Language = PrivateAccess.PrivateForm.PreferredLanguage;
 
-        // Keep only installer maintenance commands. No service, kiosk or token setup.
+        // The legacy public transports remain disabled.
         if (IsMaintenance(args))
         {
             CompanionServiceManager.TryHandleCommandLine(args);

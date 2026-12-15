@@ -12,6 +12,26 @@ internal sealed class PrivateClient : IDisposable
 {
     private ClientWebSocket _socket = new();
     private int _id;
+    private readonly SemaphoreSlim _writer = new(1, 1);
+    private bool _authenticated;
+
+    // Serialize the final close frame with reports. Never wait for a peer during Windows shutdown.
+    internal void Disconnect(string reason)
+    {
+        if (!_authenticated || _socket.State != WebSocketState.Open) return;
+        using var deadline = new CancellationTokenSource(450);
+        try
+        {
+            if (!_writer.Wait(100)) return;
+            try
+            {
+                _socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, reason, deadline.Token)
+                    .WaitAsync(deadline.Token).GetAwaiter().GetResult();
+            }
+            finally { _writer.Release(); }
+        }
+        catch (Exception) { /* The server will expire a lost connection. */ }
+    }
 
     internal static Uri Endpoint(string address)
     {
@@ -72,6 +92,7 @@ internal sealed class PrivateClient : IDisposable
                     save(credential);
                     paired = true;
                 }
+                _authenticated = true;
                 authenticating = false;
                 code = string.Empty;
                 var supportsNames = reply.TryGetProperty("supports_rule_names", out var flag) && flag.ValueKind == JsonValueKind.True;
@@ -86,6 +107,7 @@ internal sealed class PrivateClient : IDisposable
             }
             catch (Exception ex) when (CanRetry(ex, paired, authenticating, stop.IsCancellationRequested))
             {
+                _authenticated = false;
                 connected(false);
                 _socket.Dispose();
                 _socket = new ClientWebSocket();
@@ -260,8 +282,16 @@ internal sealed class PrivateClient : IDisposable
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     };
 
-    private Task SendAsync(object data, CancellationToken stop) =>
-        _socket.SendAsync(new ArraySegment<byte>(JsonSerializer.SerializeToUtf8Bytes(data, WireOptions)), WebSocketMessageType.Text, true, stop);
+    private async Task SendAsync(object data, CancellationToken stop)
+    {
+        await _writer.WaitAsync(stop).ConfigureAwait(false);
+        try
+        {
+            await _socket.SendAsync(new ArraySegment<byte>(JsonSerializer.SerializeToUtf8Bytes(data, WireOptions)),
+                WebSocketMessageType.Text, true, stop).ConfigureAwait(false);
+        }
+        finally { _writer.Release(); }
+    }
 
     private async Task<JsonElement> ReceiveAsync(string expected, CancellationToken stop)
     {
@@ -289,5 +319,9 @@ internal sealed class PrivateClient : IDisposable
         throw new InvalidDataException();
     }
 
-    public void Dispose() => _socket.Dispose();
+    public void Dispose()
+    {
+        _socket.Dispose();
+        _writer.Dispose();
+    }
 }

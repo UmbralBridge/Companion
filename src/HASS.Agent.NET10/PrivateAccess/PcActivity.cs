@@ -1,3 +1,4 @@
+using System.Diagnostics.Eventing.Reader;
 using Microsoft.Win32;
 
 namespace HASS.Agent.Companion.PrivateAccess;
@@ -66,6 +67,28 @@ internal sealed class PowerSignals : IDisposable
     {
         if (e.Mode == PowerModes.Suspend) Signal("suspending");
         if (e.Mode == PowerModes.Resume) Signal("resuming");
+    }
+
+    internal static string ClassifyEnd(string? kind) => kind?.Trim().ToLowerInvariant() switch
+    {
+        "apagar" or "apagado" or "power off" or "shutdown" or "shut down" => "shutdown",
+        "reinicio" or "reiniciar" or "restart" or "reboot" => "restart",
+        _ => "unknown"
+    };
+
+    // SessionEnding combines shutdown and restart. Use only a recent local USER32 event.
+    internal static string EndReason()
+    {
+        try
+        {
+            var query = new EventLogQuery("System", PathType.LogName,
+                "*[System[Provider[@Name='User32'] and EventID=1074 and TimeCreated[timediff(@SystemTime) <= 30000]]]")
+                { ReverseDirection = true };
+            using var reader = new EventLogReader(query);
+            using var last = reader.ReadEvent(TimeSpan.FromMilliseconds(150));
+            return ClassifyEnd(last?.Properties.ElementAtOrDefault(4)?.Value as string);
+        }
+        catch (Exception) { return "unknown"; }
     }
 
     private void Ending(object sender, SessionEndingEventArgs e)

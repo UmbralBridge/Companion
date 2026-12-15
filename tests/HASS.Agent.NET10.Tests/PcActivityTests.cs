@@ -5,6 +5,16 @@ namespace HASS.Agent.Companion.Tests;
 
 public class PcActivityTests
 {
+    [Theory]
+    [InlineData("Apagar", "shutdown")]
+    [InlineData("power off", "shutdown")]
+    [InlineData("Reinicio", "restart")]
+    [InlineData("restart", "restart")]
+    [InlineData("sign out", "unknown")]
+    [InlineData(null, "unknown")]
+    public void OnlyKnownSystemEndReasonsAreReported(string? kind, string expected) =>
+        Assert.Equal(expected, PowerSignals.ClassifyEnd(kind));
+
     [Fact]
     public void MusicPreferenceChangesIdleButNotPlaybackOrRules()
     {

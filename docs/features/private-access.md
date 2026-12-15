@@ -60,3 +60,7 @@ The app checks the fork at startup and every 12 hours. Stable releases are the d
 If the build lacks a trusted public key or Windows cannot verify ML-DSA-87, installation stays blocked. See [Windows release signing](../../FORK_SIGNING.md) for the first trusted installation.
 
 The server is trusted. This is not end-to-end encrypted. Use an isolated Home Assistant test instance and avoid debug logging of WebSocket messages.
+
+### Disconnection notices
+
+Disconnect and tray Exit send a best-effort manual close notice. Hiding the window keeps the session active. At Windows shutdown the client uses a recent USER32 event 1074 to distinguish shutdown from restart when the localized action is recognized (English or Spanish). Otherwise it reports unknown. Only the reason code leaves the PC. Suspension depends on a power report reaching the server before networking stops. A sudden loss of contact cannot identify a power transition.

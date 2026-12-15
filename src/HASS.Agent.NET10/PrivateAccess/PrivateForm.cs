@@ -19,6 +19,7 @@ internal sealed class PrivateForm : Form
     private readonly Button _forget = new() { Text = Strings.Get("Private.Forget"), AutoSize = true, Enabled = false };
     private string? _savedServer;
     private CancellationTokenSource? _stop;
+    private PrivateClient? _client;
 
     private const string LanguageKey = @"HKEY_CURRENT_USER\Software\HASS.Agent.NET10\Private";
     internal static string PreferredLanguage =>
@@ -261,6 +262,8 @@ internal sealed class PrivateForm : Form
                 Hide();
                 return;
             }
+            _client?.Disconnect(args.CloseReason == CloseReason.WindowsShutDown
+                ? PowerSignals.EndReason() : _exiting ? "manual" : "unknown");
             _stop?.Cancel();
         };
     }
@@ -455,6 +458,7 @@ internal sealed class PrivateForm : Form
     {
         if (_stop is not null)
         {
+            _client?.Disconnect("manual");
             _stop.Cancel();
             return;
         }
@@ -470,6 +474,7 @@ internal sealed class PrivateForm : Form
         try
         {
             using var client = new PrivateClient();
+            _client = client;
             var server = _server.Text.Trim();
             var code = _code.Text.Trim();
             _code.Clear();
@@ -506,6 +511,7 @@ internal sealed class PrivateForm : Form
         }
         finally
         {
+            _client = null;
             _stop = null;
             if (!IsDisposed)
             {

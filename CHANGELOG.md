@@ -2,6 +2,14 @@
 
 Every release of HASS.Agent .NET10, newest first. The downloads are on the [releases page](https://github.com/v1k70rk4/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.8
+
+Experimental power service preview for the private fork. Install integration 10.15.0-beta.7 before pairing the machine.
+
+- Optionally pair the physical PC from interactive Setup in the default Program Files directory. The LocalService power service starts independently of desktop logins.
+- Use Wininit events observed on Windows 11 build 22621 or later to identify shutdown and restart requests. Delivery during real power transitions still needs testing.
+- Select Spanish, English or Hungarian from the Windows UI language. Improve spacing in the desktop client and installer.
+
 ## 10.14.1
 
 Fixes for the media player and for the speeds read from LibreHardwareMonitor: the progress bar in Home Assistant follows the playback, over the HA API the cover of what plays stays off Home Assistant's event bus, and a network or drive speed is reported in its own unit. Built on .NET 10.0.16, the .NET security update of December. Works with the Home Assistant integration **10.6.7** or newer; the integration **10.14.1** is out at the same time. Signed release.

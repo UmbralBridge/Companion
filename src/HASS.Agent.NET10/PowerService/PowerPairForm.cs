@@ -35,18 +35,38 @@ internal sealed class PowerPairForm : Form
             panel.Controls.Add(input);
             return input;
         }
-        Caption(T("In Private PCs choose “Pair physical PC”. This service reports power and disconnect reasons even before login. Personal accounts pair separately in the app.",
-            "En «PC privados», elige «Vincular equipo físico». El servicio informa la energía y el motivo de desconexión incluso antes de iniciar sesión. Cada cuenta se vincula aparte en la aplicación.",
-            "A Privát PC-k kártyán válaszd a fizikai gép párosítását. A szolgáltatás bejelentkezés előtt is jelzi az áramellátást és a bontás okát. A személyes fiókok külön párosíthatók az alkalmazásban."));
+        Caption(T("As a Home Assistant admin, open Private PCs → Administration → Pair physical PC. Paste the setup data below and check the address.",
+            "Como administrador de Home Assistant, abre «PC privados» → «Administración» → «Vincular equipo físico». Pega los datos del instalador y revisa la dirección.",
+            "Home Assistant rendszergazdaként nyisd meg a Private PCs → Administration → Pair physical PC menüt. Illeszd be az adatokat és ellenőrizd a címet."));
         if (replace) Caption(T("Pairing replaces the existing machine connection. Skip to keep it.",
             "Si vinculas, reemplazarás la conexión del equipo. Elige Omitir para conservarla.",
             "A párosítás lecseréli a gép kapcsolatát. A kihagyás megtartja."));
+        Caption(T("Setup data or physical PC code", "Datos del instalador o código del equipo físico", "Telepítési adatok vagy a gép kódja"));
+        var code = Field(true);
+        code.MaxLength = 2048;
         Caption(T("Home Assistant URL (https://)", "URL de Home Assistant (https://)", "Home Assistant URL (https://)"));
         var server = Field(false);
         server.PlaceholderText = "https://homeassistant.example";
-        Caption(T("Physical PC code", "Código del equipo físico", "A fizikai gép kódja"));
-        var code = Field(true);
+        Caption(T("The PC will appear automatically, even before sign-in. Only power and disconnect reasons are sent. Personal sessions are optional and separate.",
+            "El equipo aparecerá automáticamente, incluso antes de iniciar sesión. Solo se envían la energía y el motivo de desconexión. Las sesiones personales son opcionales y se vinculan aparte.",
+            "A gép bejelentkezés előtt is megjelenik. Csak az energiaállapotot és a bontás okát küldi. A személyes munkamenetek külön párosíthatók."));
         var message = Caption("");
+        code.TextChanged += (_, _) =>
+        {
+            if (PowerSetup.ParseSetupData(code.Text) is not { } data) return;
+            if (server.Text.Trim().Length != 0 &&
+                !string.Equals(server.Text.Trim().TrimEnd('/'), data.Server, StringComparison.OrdinalIgnoreCase))
+            {
+                code.Clear();
+                message.Text = T("The addresses differ. Verify the server, clear the address and paste again.",
+                    "Las direcciones no coinciden. Verifica el servidor, borra la dirección y vuelve a pegar los datos.",
+                    "A címek eltérnek. Ellenőrizd a kiszolgálót, töröld a címet és illeszd be újra az adatokat.");
+                return;
+            }
+            server.Text = data.Server;
+            code.Text = data.Code;
+            message.Text = "";
+        };
         var buttons = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right, Margin = Padding.Empty };
         panel.Controls.Add(buttons);
         Button ActionButton(string text)
@@ -64,6 +84,13 @@ internal sealed class PowerPairForm : Form
         FormClosing += (_, e) => e.Cancel = !buttons.Enabled && e.CloseReason == CloseReason.UserClosing;
         pair.Click += async (_, _) =>
         {
+            if (!PrivateAccess.PrivateClient.IsHex(code.Text.Trim(), 32) || string.IsNullOrWhiteSpace(server.Text))
+            {
+                message.Text = T("Paste the setup data or enter both the physical PC code and HTTPS address.",
+                    "Pega los datos del instalador o completa el código del equipo físico y la dirección HTTPS.",
+                    "Illeszd be a telepítési adatokat, vagy add meg a gép kódját és a HTTPS-címet.");
+                return;
+            }
             buttons.Enabled = server.Enabled = code.Enabled = false;
             message.Text = T("Connecting…", "Conectando…", "Csatlakozás…");
             try

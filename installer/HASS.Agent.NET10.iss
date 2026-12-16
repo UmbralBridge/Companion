@@ -60,11 +60,14 @@ Name: "hungarian"; MessagesFile: "compiler:Languages\Hungarian.isl"
 english.TaskGroupPower=Physical PC
 spanish.TaskGroupPower=Equipo físico
 hungarian.TaskGroupPower=Fizikai számítógép
-english.TaskPower=Pair the physical PC with Home Assistant (optional power service)
+english.TaskPower=Install and authorize the power service in Home Assistant
+english.ReplacePower=Replace the current power service pairing (leave unchecked to keep it)
 english.PowerError=Could not configure the power service. Use the default Program Files folder and retry.
-hungarian.TaskPower=A fizikai gép párosítása a Home Assistanttal (opcionális energiafigyelő szolgáltatás)
+hungarian.TaskPower=Az energiafigyelő szolgáltatás telepítése és engedélyezése a Home Assistantban
+hungarian.ReplacePower=A meglévő párosítás cseréje (a megtartásához hagyd üresen)
 hungarian.PowerError=Az energiafigyelő szolgáltatás beállítása sikertelen. Használd az alapértelmezett Program Files mappát.
-spanish.TaskPower=Vincular el equipo físico con Home Assistant (servicio de energía opcional)
+spanish.TaskPower=Instalar y autorizar el servicio de energía en Home Assistant
+spanish.ReplacePower=Reemplazar la vinculación actual del servicio (deja sin marcar para conservarla)
 spanish.PowerError=No se pudo configurar el servicio de energía. Usa la carpeta predeterminada de Archivos de programa y vuelve a intentarlo.
 spanish.TaskAutostart=Iniciar automáticamente al abrir sesión
 spanish.TaskGroupStartup=Inicio
@@ -114,7 +117,7 @@ hungarian.KioskTaskNotDisabled=A kioszk mód feladatát (HASS.Agent.NET10\Kiosk)
 hungarian.KioskTaskNotEnabled=A kioszk mód feladatát (HASS.Agent.NET10\Kiosk) nem sikerült visszakapcsolni. Amíg nincs bekapcsolva, a kioszk-felhasználóknál bezárás után nem jön vissza az alkalmazás.%n%nKapcsold be a Feladatütemezőben, vagy mentsd el újra a kioszk módot a HASS.Agentben: Szolgáltatás, Kioszk mód.
 
 [Tasks]
-Name: "powerpair"; Description: "{cm:TaskPower}"; GroupDescription: "{cm:TaskGroupPower}"; Flags: unchecked checkedonce
+Name: "powerpair"; Description: "{code:PowerTaskDescription}"; GroupDescription: "{cm:TaskGroupPower}"; Flags: unchecked checkedonce
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:TaskGroupStartup}"
 ; checkedonce: Setup remembers task selections across runs (UsePreviousTasks),
@@ -431,6 +434,14 @@ end;
 function PowerInstalled(): Boolean;
 begin
   Result := RegKeyExists(HKLM64, 'SYSTEM\CurrentControlSet\Services\HASS.Agent.NET10.Power');
+end;
+
+function PowerTaskDescription(Param: String): String;
+begin
+  if PowerInstalled() then
+    Result := CustomMessage('ReplacePower')
+  else
+    Result := CustomMessage('TaskPower');
 end;
 
 function PowerPairRequested(): Boolean;

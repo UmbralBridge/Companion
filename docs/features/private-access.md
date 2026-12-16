@@ -4,7 +4,11 @@ Install the matching experimental integration first. Remove the legacy Windows s
 
 ## Physical PC (experimental)
 
-Use the default Program Files folder and select **Pair the physical PC** in interactive Setup. In **Private PCs**, select **Pair physical PC** and enter the HTTPS origin and two-minute code directly in the Windows dialog. Skipping leaves existing pairings unchanged. Silent updates never prompt for or replace a pairing. Rerun interactive Setup to replace a revoked machine credential. Uninstall removes the Windows service and local machine credential. Remove the old card entry separately.
+Use the default Program Files folder and select **Install and authorize the power service in Home Assistant** in interactive Setup. As a Home Assistant administrator, open **Private PCs → Administration → Pair physical PC**. Choose **Copy for Windows Setup**, paste into the first field of the Windows dialog, verify the HTTPS address and select **Pair** within two minutes. You can also enter the physical PC code and HTTPS address separately. This is required when viewing the dashboard over HTTP.
+
+The owner's cards show the machine automatically, even without a paired desktop account. The owner can give other Home Assistant users read access to the basic machine status. Each personal session has a separate credential and separate access settings.
+
+An upgrade keeps the current pairing by default. Skipping leaves existing pairings unchanged. Silent updates never prompt for or replace a pairing. Rerun interactive Setup to replace a revoked machine credential. Uninstall removes the Windows service and local machine credential. Remove the old card entry separately.
 
 `HASS.Agent.NET10.Power` runs as LocalService, with access to the machine DPAPI blob restricted to the service SID, administrators and SYSTEM. It starts before login. It reports power events and renews its availability every three seconds. It accepts no commands. Each desktop account retains its own pairing.
 

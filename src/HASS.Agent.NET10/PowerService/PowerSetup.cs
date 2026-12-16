@@ -68,6 +68,21 @@ internal static class PowerSetup
         if (!process.WaitForExit(15000) || process.ExitCode != 0) throw new InvalidOperationException();
     }
 
+    // The installer accepts a single paste from the HA card. This is plain
+    // text, never a URL containing a secret, a process argument or a setting.
+    internal static (string Server, string Code)? ParseSetupData(string input)
+    {
+        if (input.Length > 2048 ||
+            input.Trim().Split(' ') is not ["HA-POWER-1", var server, var code] ||
+            !PrivateClient.IsHex(code, 32) ||
+            !Uri.TryCreate(server, UriKind.Absolute, out var origin) ||
+            origin.Scheme != Uri.UriSchemeHttps || origin.UserInfo.Length != 0 ||
+            server != origin.GetLeftPart(UriPartial.Authority) ||
+            server.Any(c => c <= ' ' || c >= 127 || c is '\\' or '@' or '%' or '?' or '#'))
+            return null;
+        return (server, code);
+    }
+
     internal static async Task PairAsync(string server, string code, bool replace, CancellationToken stop)
     {
         var endpoint = PrivateClient.Endpoint(server);

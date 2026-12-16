@@ -4,6 +4,41 @@ namespace HASS.Agent.Companion.Tests;
 
 public class MachinePowerTests
 {
+    private const string Code = "0123456789abcdef0123456789abcdef";
+
+    [Theory]
+    [InlineData("https://ha.example.org")]
+    [InlineData("https://192.168.1.3:8123")]
+    [InlineData("https://[::1]:8123")]
+    public void SetupPasteSplitsOnlyThePhysicalCodeAndOrigin(string address)
+    {
+        var parsed = PowerSetup.ParseSetupData($"HA-POWER-1 {address} {Code}");
+        Assert.True(parsed.HasValue);
+        Assert.Equal((address, Code), parsed.Value);
+    }
+
+    [Theory]
+    [InlineData("http://ha.example")]
+    [InlineData("https://user:pass@ha.example")]
+    [InlineData("https://ha.example/path")]
+    [InlineData("https://ha.example?code=abc")]
+    [InlineData("https://ha.example#token")]
+    [InlineData("https://ha.example other")]
+    [InlineData("https://ha.example\n")]
+    [InlineData("https://ha.example/../")]
+    public void SetupPasteRejectsUnsafeOrigins(string address) =>
+        Assert.Null(PowerSetup.ParseSetupData($"HA-POWER-1 {address} {Code}"));
+
+    [Fact]
+    public void SetupPasteRequiresExactTypeAndSingleUseCode()
+    {
+        Assert.Null(PowerSetup.ParseSetupData(Code));
+        Assert.Null(PowerSetup.ParseSetupData($"HA-SESSION-1 https://ha.example {Code}"));
+        Assert.Null(PowerSetup.ParseSetupData($"HA-POWER-1 https://ha.example {Code}{Code}"));
+        Assert.Null(PowerSetup.ParseSetupData($"HA-POWER-1 https://ha.example {Code} extra"));
+        Assert.Null(PowerSetup.ParseSetupData("HA-POWER-1 https://ha.example " + new string('z', 32)));
+    }
+
     [Theory]
     [InlineData(0x2208u, "shutdown")]
     [InlineData(0x8000022Bu, "shutdown")]

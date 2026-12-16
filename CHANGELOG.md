@@ -2,6 +2,15 @@
 
 Every release of HASS.Agent .NET10, newest first. The downloads are on the [releases page](https://github.com/v1k70rk4/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.10
+
+Install [integration 10.15.0-beta.9](https://github.com/genio720/HASS.Agent.NET10-Integration/releases/tag/v10.15.0-beta.9) first, restart Home Assistant and refresh the dashboard. Upgrade in place without selecting clean installation or replacing the existing service pairing.
+
+- Recognize the additional Wininit event pattern observed during full shutdown (Shift + Shut down). Please test full shutdown, normal shutdown and restart separately. Notifications describe requests, not confirmation of power loss.
+- Report Windows uptime from the physical PC service when the integration supports it. Sleep and Fast Startup can affect the duration.
+- Distinguish a confirmed Windows sign-out from other personal session disconnects and give clearer connection, certificate and pairing errors.
+- The local release signer now prompts in Spanish and accepts S/N after the version and hash review.
+
 ## 10.15.0-beta.9
 
 Install [integration 10.15.0-beta.8](https://github.com/genio720/HASS.Agent.NET10-Integration/releases/tag/v10.15.0-beta.8) first, restart Home Assistant and reload the dashboard.

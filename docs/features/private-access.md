@@ -12,7 +12,9 @@ An upgrade keeps the current pairing by default. Skipping leaves existing pairin
 
 `HASS.Agent.NET10.Power` runs as LocalService, with access to the machine DPAPI blob restricted to the service SID, administrators and SYSTEM. It starts before login. It reports power events and renews its availability every three seconds. It accepts no commands. Each desktop account retains its own pairing.
 
-The optional Wininit ETW listener requires Windows 11 build 22621 or later. Only version 0 event 55 flag combinations observed in the hybrid shutdown and restart probes are recognized. They indicate intent and expire after 15 seconds. A resume clears the intent immediately. A missing event or network loss cannot prove an actual shutdown. Check normal suspend, cancelled shutdown, full shutdown, fast startup and restart on a test PC before relying on automation.
+The optional Wininit ETW listener requires Windows 11 build 22621 or later. It recognizes only the exact flags observed in Wininit event 55 version 0 during full shutdown, hybrid shutdown and restart tests. Both shutdown modes report the same `shutdown` request. Either event in a pair is sufficient because the second can arrive as the service stops.
+
+The request expires after 15 seconds. A resume clears it immediately. Windows may cancel a request, and a lost connection alone cannot confirm a shutdown. Check normal suspend, cancelled shutdown, full shutdown, fast startup and restart on a test PC before relying on automation.
 
 ## Personal session
 

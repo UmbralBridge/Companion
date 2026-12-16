@@ -103,11 +103,13 @@ internal sealed class PowerTrace(Action<string> signal) : IDisposable
         catch (Exception) { /* No exceptions across the native callback boundary. */ }
     }
 
-    // Only the Wininit v0 flags captured in the two power-cycle tests.
+    // Match only observed Wininit 55 v0 flags. The second event can arrive
+    // during service shutdown, so either event must identify the request.
     // These are requests, never proof that Windows completed the operation.
     internal static string? Decode(uint flags) => flags switch
     {
-        0x2208 or 0x8000022B => "shutdown",
+        0x2008 or 0x8000002B => "shutdown", // Full shutdown
+        0x2208 or 0x8000022B => "shutdown", // Fast startup
         0x2004 or 0x80000027 => "restart",
         _ => null
     };

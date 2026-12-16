@@ -40,18 +40,22 @@ public class MachinePowerTests
     }
 
     [Theory]
+    [InlineData(0x2008u, "shutdown")]
+    [InlineData(0x8000002Bu, "shutdown")]
     [InlineData(0x2208u, "shutdown")]
     [InlineData(0x8000022Bu, "shutdown")]
     [InlineData(0x2004u, "restart")]
     [InlineData(0x80000027u, "restart")]
     [InlineData(0u, null)]
     [InlineData(0xFFFFFFFFu, null)]
+    [InlineData(0x200Cu, null)]
     [InlineData(0x220Cu, null)]
     public void AcceptOnlyObservedWininitRequests(uint flags, string? request) =>
         Assert.Equal(request, PowerTrace.Decode(flags));
 
     [Theory]
     [InlineData("shutdown", "suspend")]
+    [InlineData("shutdown", "unknown")]
     [InlineData("restart", "unknown")]
     public void SpecificIntentSurvivesGenericNotificationButExpires(string request, string next)
     {

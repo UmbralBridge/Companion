@@ -8,6 +8,28 @@ namespace HASS.Agent.Companion.Tests;
 public class PrivateStartupTests
 {
     [Fact]
+    public void DistinguishesSessionFailuresWithoutShowingServerText()
+    {
+        Assert.Equal("Private.ResumeDenied", PrivateClient.ErrorKey(new DeviceDeniedException(), true));
+        Assert.Equal("Private.CodeDenied", PrivateClient.ErrorKey(new DeviceDeniedException(), false));
+        Assert.Equal("Private.NetworkError", PrivateClient.ErrorKey(new WebSocketException(), true));
+        Assert.Equal("Private.ProtocolError", PrivateClient.ErrorKey(new InvalidDataException(), true));
+        var missing = new WebSocketException("Handshake", new HttpRequestException(null, null, System.Net.HttpStatusCode.NotFound));
+        Assert.False(PrivateClient.CanRetry(missing, true, false, false));
+        Assert.Equal("Private.ProtocolError", PrivateClient.ErrorKey(missing, true));
+        Assert.Equal("Private.TlsError", PrivateClient.ErrorKey(new WebSocketException("TLS", new AuthenticationException()), false));
+    }
+
+    [Fact]
+    public void OnlyConfirmedLogoffFlagsIdentifyASessionLogoff()
+    {
+        using var monitor = new SessionEndMonitor();
+        Assert.Equal("logoff", monitor.Confirm(0x80000000));
+        Assert.Equal("logoff", monitor.Confirm(0xC0000000));
+        Assert.Equal("unknown", monitor.Confirm(1));
+    }
+
+    [Fact]
     public void StartupAndSavedReconnectStayInTrayUnlessExplicitlyOpened()
     {
         Assert.True(PrivateForm.StartInTray(true, false, false));

@@ -7,6 +7,8 @@ using Windows.Media.Control;
 
 namespace HASS.Agent.Companion.PrivateAccess;
 
+internal sealed class DeviceDeniedException : Exception { }
+
 /// <summary>A separate connection. No discovery, event bus, MQTT or fallback to public sensors.</summary>
 internal sealed class PrivateClient : IDisposable
 {
@@ -61,13 +63,32 @@ internal sealed class PrivateClient : IDisposable
         for (Exception? cause = error; cause is not null; cause = cause.InnerException)
         {
             if (cause is System.Security.Authentication.AuthenticationException or CryptographicException
-                || cause is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden })
+                || cause is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized
+                    or System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotFound })
                 return false;
         }
         return true;
     }
 
     internal static int NextDelay(int seconds) => Math.Min(seconds * 2, 30);
+
+    internal static string ErrorKey(Exception error, bool usingSaved)
+    {
+        for (Exception? cause = error; cause != null; cause = cause.InnerException)
+        {
+            if (cause is System.Security.Authentication.AuthenticationException) return "Private.TlsError";
+            if (cause is HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound })
+                return "Private.ProtocolError";
+        }
+        return error switch
+        {
+            DeviceDeniedException => usingSaved ? "Private.ResumeDenied" : "Private.CodeDenied",
+            WebSocketException or OperationCanceledException or HttpRequestException => "Private.NetworkError",
+            InvalidDataException or JsonException or KeyNotFoundException => "Private.ProtocolError",
+            CryptographicException => "Private.StorageError",
+            _ => "Private.Error"
+        };
+    }
 
     public async Task RunAsync(string address, string credential, string code, Action<string> save, Action<bool> connected, Func<(bool Hold, bool Music, bool AudioFallback, int Minutes, PrivateRules Rules)> settings, CancellationToken stop)
     {
@@ -122,7 +143,12 @@ internal sealed class PrivateClient : IDisposable
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(20));
-            await _socket.ConnectAsync(endpoint, timeout.Token);
+            _socket.Options.CollectHttpResponseDetails = true;
+            try { await _socket.ConnectAsync(endpoint, timeout.Token); }
+            catch (WebSocketException ex) when (_socket.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                throw new InvalidDataException("Private device endpoint unavailable.", ex);
+            }
             await ReceiveAsync("device_auth_required", timeout.Token);
             authenticating();
             await SendAsync(hello, timeout.Token);
@@ -130,9 +156,13 @@ internal sealed class PrivateClient : IDisposable
         }
     }
 
-    internal async Task SendPowerAsync(string state, CancellationToken stop)
+    internal static object PowerReport(string state, bool supportsUptime, long ticks) =>
+        supportsUptime ? new { type = "power", @event = state, uptime_seconds = ticks / 1000 }
+                       : new { type = "power", @event = state };
+
+    internal async Task SendPowerAsync(string state, bool supportsUptime, CancellationToken stop)
     {
-        await SendAsync(new { type = "power", @event = state }, stop);
+        await SendAsync(PowerReport(state, supportsUptime, Environment.TickCount64), stop);
         await ReceiveAsync("power_ok", stop);
     }
 
@@ -319,7 +349,11 @@ internal sealed class PrivateClient : IDisposable
             if (frame.EndOfMessage)
             {
                 var data = JsonSerializer.Deserialize<JsonElement>(buffer.AsSpan(0, length));
-                if (data.GetProperty("type").GetString() == expected)
+                if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("type", out var type)
+                    || type.ValueKind != JsonValueKind.String) throw new InvalidDataException();
+                if (type.GetString() == "device_denied" && expected == "device_ok")
+                    throw new DeviceDeniedException();
+                if (type.GetString() == expected)
                 {
                     return data;
                 }

@@ -12,11 +12,17 @@ An upgrade keeps the current pairing by default. Skipping leaves existing pairin
 
 `HASS.Agent.NET10.Power` runs as LocalService, with access to the machine DPAPI blob restricted to the service SID, administrators and SYSTEM. It starts before login. It reports power events and renews its availability every three seconds. It accepts no commands. Each desktop account retains its own pairing.
 
+If the integration advertises `supports_uptime`, each existing power report also includes Windows uptime in whole seconds. This uses the Windows tick count, which can include sleep and survive Fast Startup. Restarting the service or Home Assistant does not reset this clock. Older integrations receive the original power report.
+
 The optional Wininit ETW listener requires Windows 11 build 22621 or later. It recognizes only the exact flags observed in Wininit event 55 version 0 during full shutdown, hybrid shutdown and restart tests. Both shutdown modes report the same `shutdown` request. Either event in a pair is sufficient because the second can arrive as the service stops.
 
 The request expires after 15 seconds. A resume clears it immediately. Windows may cancel a request, and a lost connection alone cannot confirm a shutdown. Check normal suspend, cancelled shutdown, full shutdown, fast startup and restart on a test PC before relying on automation.
 
 ## Personal session
+
+On a confirmed Windows logoff, the client sends `logoff` on the personal connection. A cancelled session end leaves it connected. The service never receives the identity of the signed-in user.
+
+If Home Assistant rejects a saved connection, check that the original account can still see the personal entry. Check the server URL and integration version before replacing a pairing. A network or certificate error does not erase the saved credential.
 
 1. Enter your Home Assistant HTTPS origin, including the port if needed. Windows must trust its certificate. Choose **Save settings** to remember the address before pairing. No code is stored.
 2. Sign in to Home Assistant with your usual account. Choose **Pair my session** on your private card and enter your own one-time code within two minutes. No account token is needed.

@@ -47,9 +47,9 @@ internal sealed class PowerPairForm : Form
         Caption(T("Home Assistant URL (https://)", "URL de Home Assistant (https://)", "Home Assistant URL (https://)"));
         var server = Field(false);
         server.PlaceholderText = "https://homeassistant.example";
-        Caption(T("The PC will appear automatically, even before sign-in. Only power and disconnect reasons are sent. Personal sessions are optional and separate.",
-            "El equipo aparecerá automáticamente, incluso antes de iniciar sesión. Solo se envían la energía y el motivo de desconexión. Las sesiones personales son opcionales y se vinculan aparte.",
-            "A gép bejelentkezés előtt is megjelenik. Csak az energiaállapotot és a bontás okát küldi. A személyes munkamenetek külön párosíthatók."));
+        Caption(T("The PC appears before sign-in. The service sends power, Windows uptime and disconnect reasons. Personal sessions are optional and separate.",
+            "El equipo aparecerá antes de iniciar sesión. El servicio informa la energía, el tiempo de actividad de Windows y el motivo de desconexión. Las sesiones se vinculan aparte.",
+            "A gép bejelentkezés előtt is megjelenik. Az energiaállapotot, a Windows üzemidejét és a bontás okát küldi. A személyes munkamenetek külön párosíthatók."));
         var message = Caption("");
         code.TextChanged += (_, _) =>
         {

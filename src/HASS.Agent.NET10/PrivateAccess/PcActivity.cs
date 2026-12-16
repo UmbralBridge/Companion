@@ -168,8 +168,11 @@ internal sealed class SessionEndMonitor : IDisposable
             return (utc - _requestedAt).TotalSeconds is >= 0 and <= 30 ? _reason : "unknown";
     }
 
-    internal string Confirm()
+    internal string Confirm(uint flags = 0)
     {
+        const uint endSessionLogoff = 0x80000000;
+        if ((flags & endSessionLogoff) != 0) return "logoff";
+        if (flags != 0) return "unknown";
         var reason = Recent(DateTime.UtcNow);
         if (reason != "unknown") return reason;
         // One final lookup only if the subscription failed or delivery is still pending.

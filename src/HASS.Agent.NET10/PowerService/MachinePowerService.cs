@@ -100,7 +100,9 @@ internal sealed class MachinePowerService : ServiceBase
             try
             {
                 using var client = new PrivateClient();
-                await client.ConnectAsync(endpoint, new { type = "resume_power", credential }, () => { }, stop);
+                var hello = await client.ConnectAsync(endpoint, new { type = "resume_power", credential }, () => { }, stop);
+                var uptime = hello.TryGetProperty("supports_uptime", out var feature)
+                    && feature.ValueKind == System.Text.Json.JsonValueKind.True;
                 while (!stop.IsCancellationRequested)
                 {
                     string state;
@@ -112,7 +114,7 @@ internal sealed class MachinePowerService : ServiceBase
                     }
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
                     timeout.CancelAfter(TimeSpan.FromSeconds(4));
-                    await client.SendPowerAsync(state, timeout.Token);
+                    await client.SendPowerAsync(state, uptime, timeout.Token);
                     pending?.TrySetResult();
                     backoff = 1;
                     await _changed.WaitAsync(TimeSpan.FromSeconds(3), stop);

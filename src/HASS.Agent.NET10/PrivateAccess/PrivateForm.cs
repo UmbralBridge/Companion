@@ -288,8 +288,7 @@ internal sealed class PrivateForm : Form
                 _sessionEnd.Cancel(DateTime.UtcNow);
             else
             {
-                // Nonzero flags can mean logoff or closing just this application.
-                _client?.Disconnect(message.LParam == IntPtr.Zero ? _sessionEnd.Confirm() : "unknown");
+                _client?.Disconnect(_sessionEnd.Confirm(unchecked((uint)message.LParam)));
                 _stop?.Cancel();
             }
         }
@@ -493,6 +492,7 @@ internal sealed class PrivateForm : Form
         using var stop = new CancellationTokenSource();
         _stop = stop;
         var hasSaved = _forget.Enabled;
+        var usingSaved = false;
         _server.Enabled = _code.Enabled = _remember.Enabled = _forget.Enabled = false;
         _code.Visible = _codeLabel.Visible = false;
         _forget.Visible = false;
@@ -508,9 +508,21 @@ internal sealed class PrivateForm : Form
             _code.Clear();
             var credential = _remember.Checked && code.Length == 0
                 ? _profile.TokenFor(server) ?? string.Empty : string.Empty;
+            usingSaved = credential.Length > 0;
+            if (code.Length == 0 && !usingSaved)
+            {
+                _status.Text = Strings.Get(_savedServer != null && _remember.Checked ? "Private.UrlPaired" : "Private.CodeRequired");
+                return;
+            }
+            if (code.Length != 0 && !PrivateClient.IsHex(code, 32))
+            {
+                _status.Text = Strings.Get("Private.CodeRequired");
+                return;
+            }
             var storageFailed = false;
             void Save(string secret)
             {
+                usingSaved = true;
                 if (!_remember.Checked) return;
                 try
                 {
@@ -530,11 +542,12 @@ internal sealed class PrivateForm : Form
             code = string.Empty;
             await connection;
         }
-        catch (Exception)
+        catch (Exception error)
         {
             if (!IsDisposed && !Disposing)
             {
-                _status.Text = Strings.Get(stop.IsCancellationRequested ? "Private.Disconnected" : "Private.Error");
+                _status.Text = Strings.Get(stop.IsCancellationRequested ? "Private.Disconnected"
+                    : PrivateClient.ErrorKey(error, usingSaved));
             }
         }
         finally

@@ -1,4 +1,5 @@
 using HASS.Agent.Companion.PowerService;
+using HASS.Agent.Companion.PrivateAccess;
 
 namespace HASS.Agent.Companion.Tests;
 
@@ -65,6 +66,16 @@ public class MachinePowerTests
         intent.Change(next, 4100);
         Assert.Equal(request, intent.Current(5000));
         Assert.Equal("awake", intent.Current(15100));
+    }
+
+    [Fact]
+    public void OnlySendWindowsUptimeToACapableServer()
+    {
+        var legacy = System.Text.Json.JsonSerializer.SerializeToElement(PrivateClient.PowerReport("awake", false, 12345));
+        Assert.Equal(2, legacy.EnumerateObject().Count());
+        var current = System.Text.Json.JsonSerializer.SerializeToElement(PrivateClient.PowerReport("awake", true, 12345));
+        Assert.Equal(12, current.GetProperty("uptime_seconds").GetInt64());
+        Assert.Equal(3, current.EnumerateObject().Count());
     }
 
     [Fact]

@@ -2,6 +2,16 @@
 
 Every release of HASS.Agent .NET10, newest first. The downloads are on the [releases page](https://github.com/v1k70rk4/HASS.Agent.NET10/releases).
 
+## 10.15.0-beta.9
+
+Install [integration 10.15.0-beta.8](https://github.com/genio720/HASS.Agent.NET10-Integration/releases/tag/v10.15.0-beta.8) first, restart Home Assistant and reload the dashboard.
+
+- Existing installations keep their service and personal pairings. Leave the replacement option unchecked to keep the current machine connection.
+- For a new service, use the default Program Files folder. In the Private PCs card, a Home Assistant administrator can open **Administration → Pair physical PC** and copy the setup data. Paste it into the first field in Setup and verify the HTTPS address before confirming. Manual entry remains available.
+- Improve the spacing of task checkboxes on high-DPI displays and separate the physical PC options from sign-in tasks.
+
+The service sends only power and disconnect information. Personal sessions remain optional and independent. Shutdown and restart notifications describe requests and still need real power-cycle testing.
+
 ## 10.15.0-beta.8
 
 Experimental power service preview for the private fork. Install integration 10.15.0-beta.7 before pairing the machine.

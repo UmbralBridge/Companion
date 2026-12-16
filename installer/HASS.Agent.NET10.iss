@@ -57,6 +57,9 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "hungarian"; MessagesFile: "compiler:Languages\Hungarian.isl"
 
 [CustomMessages]
+english.TaskGroupPower=Physical PC
+spanish.TaskGroupPower=Equipo físico
+hungarian.TaskGroupPower=Fizikai számítógép
 english.TaskPower=Pair the physical PC with Home Assistant (optional power service)
 english.PowerError=Could not configure the power service. Use the default Program Files folder and retry.
 hungarian.TaskPower=A fizikai gép párosítása a Home Assistanttal (opcionális energiafigyelő szolgáltatás)
@@ -111,7 +114,7 @@ hungarian.KioskTaskNotDisabled=A kioszk mód feladatát (HASS.Agent.NET10\Kiosk)
 hungarian.KioskTaskNotEnabled=A kioszk mód feladatát (HASS.Agent.NET10\Kiosk) nem sikerült visszakapcsolni. Amíg nincs bekapcsolva, a kioszk-felhasználóknál bezárás után nem jön vissza az alkalmazás.%n%nKapcsold be a Feladatütemezőben, vagy mentsd el újra a kioszk módot a HASS.Agentben: Szolgáltatás, Kioszk mód.
 
 [Tasks]
-Name: "powerpair"; Description: "{cm:TaskPower}"; GroupDescription: "{cm:TaskGroupStartup}"; Flags: unchecked checkedonce
+Name: "powerpair"; Description: "{cm:TaskPower}"; GroupDescription: "{cm:TaskGroupPower}"; Flags: unchecked checkedonce
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:TaskGroupStartup}"
 ; checkedonce: Setup remembers task selections across runs (UsePreviousTasks),
@@ -160,6 +163,17 @@ var
   PreviousVersion: string;
   KioskTaskDisabled: Boolean;
   PowerStopped: Boolean;
+
+procedure InitializeWizard();
+begin
+  { Themed checkboxes and radio buttons can exceed the legacy bitmap width
+    used by the task list. Reserve space inside each row before measurement. }
+  with WizardForm.TasksList do
+  begin
+    if Offset < ScaleX(9) then Offset := ScaleX(9);
+    if MinItemHeight < ScaleY(24) then MinItemHeight := ScaleY(24);
+  end;
+end;
 
 { The version this setup replaces, from its own uninstall entry. The agent reports a
   finished update to Home Assistant ("updated from X to Y"); when nobody is logged in the

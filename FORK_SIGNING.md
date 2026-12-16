@@ -33,7 +33,7 @@ dotnet $tool check-backup "E:\Signing\restored-hass-agent.p8"
 
 1. Review code, dependencies and workflow changes. Protect the release tags and require MFA. Set the project version, commit and create a matching tag such as `v10.15.0-beta.1` on the fork branch. Use a fresh tag for each build. Keep main unchanged.
 2. The tag workflow tests and builds the installer and archive. It signs both with Sigstore using GitHub OIDC and prepares a draft. Download the two files and both matching `.sigstore.json` bundles from that draft into a clean directory. Independently check the workflow run and exact commit before approving it.
-3. Install a trusted [Cosign binary](https://docs.sigstore.dev/cosign/system_config/installation/) outside the checkout. Adjust the paths below. The signer verifies each bundle against the exact repository, tag, workflow and issuer. Review the two hashes and the tag before typing the tag and unlocking the key locally.
+3. Install a trusted [Cosign binary](https://docs.sigstore.dev/cosign/system_config/installation/) outside the checkout. Adjust the paths below. The signer verifies each bundle against the exact repository, tag, workflow and issuer. Review both hashes and the displayed tag. Enter `S` or `s` to continue to the local passphrase prompt. Any other response, including Enter alone, cancels signing with exit code 2.
 
 ```powershell
 $tag = "v10.15.0-beta.1"

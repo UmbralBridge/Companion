@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/dark.svg">
+  <img alt="UmbralBridge" src="branding/light.svg" width="380">
+</picture>
+
 # UmbralBridge Companion
 
 Windows power status and private desktop sessions for Home Assistant. Preview 1.0.0-beta.1.

@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace UmbralBridge.Companion.PowerService;
 
-internal sealed class PowerPairForm : Form
+internal sealed class PowerPairForm : BrandedForm
 {
     internal PowerPairForm(bool replace)
     {

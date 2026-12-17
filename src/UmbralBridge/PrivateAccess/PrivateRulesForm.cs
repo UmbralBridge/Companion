@@ -2,7 +2,7 @@ using UmbralBridge.Companion.Localization;
 
 namespace UmbralBridge.Companion.PrivateAccess;
 
-internal sealed class PrivateRulesForm : Form
+internal sealed class PrivateRulesForm : BrandedForm
 {
     internal PrivateRules Result { get; private set; }
 

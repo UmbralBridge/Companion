@@ -5,7 +5,7 @@ using UmbralBridge.Companion.Runtime;
 
 namespace UmbralBridge.Companion.PrivateAccess;
 
-internal sealed class PrivateForm : Form
+internal sealed class PrivateForm : BrandedForm
 {
     private readonly TextBox _server = new() { Text = "https://", Dock = DockStyle.Top };
     private bool _includeBetas;
@@ -303,12 +303,12 @@ internal sealed class PrivateForm : Form
 
     private NotifyIcon? CreatePrivateTray()
     {
-        var icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        if (icon is null) return null;
         var menu = new ContextMenuStrip();
         menu.Items.Add(Strings.Get("Tray.Open"), null, (_, _) => RestoreWindow());
         menu.Items.Add(Strings.Get("Tray.Exit"), null, (_, _) => ExitClient());
-        var tray = new NotifyIcon { Icon = icon, Text = Text, ContextMenuStrip = menu, Visible = true };
+        var tray = new NotifyIcon { Text = Text, ContextMenuStrip = menu };
+        AttachTray(tray);
+        tray.Visible = true;
         tray.DoubleClick += (_, _) => RestoreWindow();
         Resize += (_, _) =>
         {
@@ -318,7 +318,6 @@ internal sealed class PrivateForm : Form
         {
             tray.Dispose();
             menu.Dispose();
-            icon.Dispose();
         };
         return tray;
     }

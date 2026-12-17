@@ -1,4 +1,4 @@
-# Dependabot: weekly update PRs for GitHub Actions, NuGet packages, the .NET SDK and the website's pip packages.
+# Dependabot: weekly update PRs for GitHub Actions, NuGet packages, and the .NET SDK.
 # Security updates are opened automatically once "Dependabot alerts" is enabled on the repo
 # (Settings -> Code security). Grouped so each ecosystem lands as a single PR, not one per package.
 version: 2
@@ -17,8 +17,8 @@ updates:
   # NuGet packages for the app project and its tests
   - package-ecosystem: "nuget"
     directories:
-      - "/src/HASS.Agent.NET10"
-      - "/tests/HASS.Agent.NET10.Tests"
+      - "/src/UmbralBridge"
+      - "/tests/UmbralBridge.Tests"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
@@ -46,7 +46,7 @@ updates:
   # is the cue for a release built on it, its notes naming the CVEs it fixes. Majors are left out:
   # moving to a new .NET version is a change of its own.
   # Such a pull request fails the locked restore until packages.lock.json is written again on its
-  # branch (dotnet restore src/HASS.Agent.sln --force-evaluate): one package comes with the SDK.
+  # branch (dotnet restore src/UmbralBridge.sln --force-evaluate): one package comes with the SDK.
   - package-ecosystem: "dotnet-sdk"
     directory: "/"
     schedule:
@@ -56,14 +56,3 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-
-  # The website's build (MkDocs): website/requirements.txt, made with pip-compile --generate-hashes
-  - package-ecosystem: "pip"
-    directory: "/website"
-    schedule:
-      interval: "weekly"
-    commit-message:
-      prefix: "deps"
-    groups:
-      website:
-        patterns: ["*"]

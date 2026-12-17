@@ -1,19 +1,19 @@
 ---
 name: Misc issue, question or discussion
-about: Discussion or other non-bug or feature related issue for HASS.Agent .NET10
+about: Discussion or other non-bug or feature related issue for UmbralBridge
 title: 'Misc: '
 labels: ''
 assignees: ''
 
 ---
 
-For the current HASS.Agent .NET10 development cycle, please check this repository's GitHub Issues:
+For the current UmbralBridge development cycle, please check this repository's GitHub Issues:
 
-https://github.com/v1k70rk4/HASS.Agent.NET10/issues
+https://github.com/UmbralBridge/Companion/issues
 
 The Home Assistant integration lives here:
 
-https://github.com/v1k70rk4/HASS.Agent.NET10-Integration
+https://github.com/UmbralBridge/Integration
 
 When in doubt, no worries - just go ahead and create the ticket.
 

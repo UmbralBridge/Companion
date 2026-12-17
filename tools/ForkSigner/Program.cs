@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
-using HASS.Agent.Companion.Security;
+using UmbralBridge.Companion.Security;
 
 try
 {
@@ -25,7 +25,7 @@ catch (Exception error)
 
 static int Run(string[] args)
 {
-    const string pin = "src/HASS.Agent.NET10/Security/ForkPublicKey.txt";
+    const string pin = "src/UmbralBridge/Security/ForkPublicKey.txt";
     if (!File.Exists(pin)) throw new InvalidOperationException("Ejecuta el firmador desde la raíz del repositorio.");
     if (args is ["self-test"])
     {
@@ -127,7 +127,7 @@ static int Run(string[] args)
             if (!Path.IsPathFullyQualified(cosign)) throw new InvalidOperationException("Indica la ruta completa de Cosign.");
             var start = new ProcessStartInfo(OutsideRepository(cosign)) { UseShellExecute = false };
             foreach (var arg in new[] { "verify-blob", "--bundle", file + ".sigstore.json",
-                "--certificate-identity", $"https://github.com/{ForkRelease.Repo}/.github/workflows/hass-agent-net10.yml@refs/tags/{tag}",
+                "--certificate-identity", $"https://github.com/{ForkRelease.Repo}/.github/workflows/companion.yml@refs/tags/{tag}",
                 "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com", file })
                 start.ArgumentList.Add(arg);
             using var process = Process.Start(start) ?? throw new InvalidOperationException("No se pudo iniciar Cosign.");

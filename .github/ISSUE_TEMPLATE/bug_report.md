@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Create a report to help HASS.Agent .NET10 improve
+about: Create a report to help UmbralBridge improve
 title: 'Bug: '
 labels: ''
 assignees: ''
@@ -9,7 +9,7 @@ assignees: ''
 
 Please make sure your bug is not already listed in this repository's GitHub Issues:
 
-https://github.com/v1k70rk4/HASS.Agent.NET10/issues
+https://github.com/UmbralBridge/Companion/issues
 
 If you are not sure, do not worry, just go ahead and we will discuss it.
 
@@ -34,9 +34,9 @@ If applicable, add screenshots to help explain your problem.
 **Misc info (please complete the following information):**
  - Windows build (ideally screenshot/info of `winver.exe` output):
  - Windows UI language:
- - HASS.Agent .NET10 version:
+ - UmbralBridge version:
  - Home Assistant version:
- - HASS.Agent Integration version:
+ - UmbralBridge Integration version:
 
 Please check what's applicable (multiple answers possible):
 
@@ -50,4 +50,4 @@ Please check what's applicable (multiple answers possible):
 Add any other context about the problem here.
 
 **Logs**
-If possible, please attach the relevant HASS.Agent .NET10 logs. You can open the log folder from the tray app.
+If possible, please attach the relevant UmbralBridge logs. You can open the log folder from the tray app.

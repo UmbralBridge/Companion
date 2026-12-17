@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: HASS.Agent .NET10 README
-    url: https://github.com/v1k70rk4/HASS.Agent.NET10#readme
+  - name: UmbralBridge README
+    url: https://github.com/UmbralBridge/Companion#readme
     about: Stuck, or need help getting started? Check the project README.
   - name: Home Assistant integration
-    url: https://github.com/v1k70rk4/HASS.Agent.NET10-Integration
-    about: Install this integration in Home Assistant to use HASS.Agent .NET10.
+    url: https://github.com/UmbralBridge/Integration
+    about: Install this integration in Home Assistant to use UmbralBridge.

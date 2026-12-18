@@ -14,7 +14,7 @@ internal class BrandedForm : Form
     internal static bool IsDark(object? preference, bool fallback = false) =>
         preference is int value ? value == 0 : fallback;
 
-    private static bool ReadDark(string key, bool fallback = false)
+    protected static bool ReadDark(string key, bool fallback = false)
     {
         try { return IsDark(Registry.GetValue(Personalize, key, null), fallback); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
@@ -34,7 +34,32 @@ internal class BrandedForm : Form
     protected void AttachTray(NotifyIcon tray)
     {
         _tray = tray;
+        if (tray.ContextMenuStrip is { } menu)
+        {
+            menu.Opening += (_, _) =>
+            {
+                if (SystemInformation.HighContrast) { menu.RenderMode = ToolStripRenderMode.System; menu.ResetForeColor(); menu.ResetBackColor(); return; }
+                var p = ReadDark("SystemUsesLightTheme", ReadDark("AppsUseLightTheme"))
+                    ? PrivateAccess.CompanionTheme.Dark : PrivateAccess.CompanionTheme.Light;
+                menu.ForeColor = p.Ink;
+                menu.BackColor = p.Rail;
+                menu.Renderer = new ToolStripProfessionalRenderer(new TrayPalette(p)) { RoundedEdges = false };
+            };
+        }
         UpdateBrand();
+    }
+
+    private sealed class TrayPalette(PrivateAccess.CompanionTheme p) : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground => p.Rail;
+        public override Color ImageMarginGradientBegin => p.Rail;
+        public override Color ImageMarginGradientMiddle => p.Rail;
+        public override Color ImageMarginGradientEnd => p.Rail;
+        public override Color MenuBorder => p.Line;
+        public override Color MenuItemBorder => p.Selection;
+        public override Color MenuItemSelected => p.Selection;
+        public override Color MenuItemSelectedGradientBegin => p.Selection;
+        public override Color MenuItemSelectedGradientEnd => p.Selection;
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -51,6 +76,8 @@ internal class BrandedForm : Form
             UpdateBrand();
     }
 
+    protected virtual void ApplyTheme(bool dark) => PrivateAccess.SettingsShell.PaintTheme(this, dark);
+
     private void UpdateBrand()
     {
         bool apps = ReadDark("AppsUseLightTheme");
@@ -58,6 +85,7 @@ internal class BrandedForm : Form
         int size = LogicalToDeviceUnits(16);
         if (_current == (apps, system, size) && (_tray is null || _trayIcon is not null)) return;
         _current = (apps, system, size);
+        ApplyTheme(apps);
 
         var previous = _windowIcon;
         Icon = _windowIcon = LoadIcon(apps, size * 2);

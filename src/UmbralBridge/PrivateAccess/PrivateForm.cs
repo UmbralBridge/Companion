@@ -10,13 +10,13 @@ internal sealed class PrivateForm : BrandedForm
     private readonly TextBox _server = new() { Text = "https://", Dock = DockStyle.Top };
     private bool _includeBetas;
     private readonly TextBox _code = new() { UseSystemPasswordChar = true, Dock = DockStyle.Top };
-    private readonly Button _connect = new() { Text = Strings.Get("Private.Connect"), AutoSize = true };
+    private readonly Button _connect = new ShellButton() { Tag = "primary", Text = Strings.Get("Private.Connect"), AutoSize = true };
     private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(430, 0), Text = Strings.Get("Private.Disconnected") };
     private readonly Label _codeLabel = new() { Text = Strings.Get("Private.Code"), AutoSize = true };
     private readonly Label _hint = new() { Text = Strings.Get("Private.Hint"), AutoSize = true };
     private readonly PrivateProfile _profile = new();
-    private readonly CheckBox _remember = new() { Text = Strings.Get("Private.Remember"), AutoSize = true, MaximumSize = new Size(430, 0) };
-    private readonly Button _forget = new() { Text = Strings.Get("Private.Forget"), AutoSize = true, Enabled = false };
+    private readonly CheckBox _remember = new ShellCheck() { Text = Strings.Get("Private.Remember"), AutoSize = true, MaximumSize = new Size(430, 0) };
+    private readonly Button _forget = new ShellButton() { Tag = "remove", Text = Strings.Get("Private.Forget"), AutoSize = true, Enabled = false };
     private string? _savedServer;
     private CancellationTokenSource? _stop;
     private PrivateClient? _client;
@@ -37,11 +37,12 @@ internal sealed class PrivateForm : BrandedForm
     public PrivateForm(bool login = false, bool openWindow = false)
     {
         Text = "UmbralBridge · " + Strings.Get("Private.Title");
+        Font = new Font("Segoe UI", 10f);
         var scale = DeviceDpi / 96f;
         int Dp(int value) => (int)Math.Round(value * scale);
         var screen = Screen.FromControl(this).WorkingArea;
-        ClientSize = new Size(Math.Min(Dp(510), screen.Width - Dp(32)), Math.Min(Dp(465), screen.Height - Dp(72)));
-        MinimumSize = new Size(Math.Min(Width, Dp(440)), Math.Min(Height, Dp(410)));
+        ClientSize = new Size(Math.Min(Dp(900), screen.Width - Dp(32)), Math.Min(Dp(690), screen.Height - Dp(72)));
+        MinimumSize = new Size(Math.Min(Width, Dp(715)), Math.Min(Height, Dp(480)));
         StartPosition = FormStartPosition.CenterScreen;
         var root = new TableLayoutPanel
         {
@@ -66,10 +67,10 @@ internal sealed class PrivateForm : BrandedForm
             return bar;
         }
 
-        var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(Dp(12), Dp(6)), Margin = new Padding(0, Dp(10), 0, Dp(10)) };
+        var shell = new SettingsShell(Dp);
         TableLayoutPanel Page(string title)
         {
-            var page = new TabPage(Strings.Get("Private." + title)) { AutoScroll = true, UseVisualStyleBackColor = true };
+            var page = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             var panel = new TableLayoutPanel
             {
                 Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, Padding = new Padding(Dp(16), Dp(12), Dp(16), Dp(16))
@@ -82,13 +83,15 @@ internal sealed class PrivateForm : BrandedForm
                 if (control is Label or CheckBox or FlowLayoutPanel)
                 {
                     void FitWidth() => control.MaximumSize = new Size(Math.Max(Dp(120), panel.ClientSize.Width - panel.Padding.Horizontal), 0);
-                    panel.ClientSizeChanged += (_, _) => FitWidth();
+                    EventHandler resized = (_, _) => FitWidth();
+                    panel.ClientSizeChanged += resized;
+                    control.Disposed += (_, _) => panel.ClientSizeChanged -= resized;
                     FitWidth();
                 }
                 if (control is Button) control.Padding = new Padding(Dp(5), Dp(2), Dp(5), Dp(2));
             };
             page.Controls.Add(panel);
-            tabs.TabPages.Add(page);
+            shell.AddPage(title, page);
             return panel;
         }
 
@@ -96,29 +99,29 @@ internal sealed class PrivateForm : BrandedForm
         var fields = Page("PreferencesTab");
         var updates = Page("UpdatesTab");
         var languages = new[] { Strings.SystemLanguage }.Concat(Strings.AvailableLanguages).ToArray();
-        var language = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top };
+        var language = new ShellCombo { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Top };
         foreach (var code in languages)
             language.Items.Add(code == Strings.SystemLanguage ? Strings.Get("General.SystemLanguage") : Strings.GetDisplayName(code));
         language.SelectedIndex = Math.Max(0, Array.IndexOf(languages, PreferredLanguage));
         connection.Controls.Add(new Label { Text = Strings.Get("Private.Server"), AutoSize = true });
-        connection.Controls.Add(_server);
+        connection.Controls.Add(new ShellField(_server));
         connection.Controls.Add(_codeLabel);
-        connection.Controls.Add(_code);
+        connection.Controls.Add(new ShellField(_code));
         connection.Controls.Add(_remember);
         connection.Controls.Add(_hint);
         connection.Controls.Add(_forget);
         fields.Controls.Add(new Label { Text = Strings.Get("General.Language"), AutoSize = true });
         fields.Controls.Add(language);
-        var startup = new CheckBox { Text = Strings.Get("General.AutoStart"), AutoSize = true };
+        var startup = new ShellCheck { Text = Strings.Get("General.AutoStart"), AutoSize = true };
         try { startup.Checked = StartupManager.IsEnabled(); }
         catch (Exception) { startup.Enabled = false; _status.Text = Strings.Get("Private.StartupError"); }
         fields.Controls.Add(startup);
         _forget.Click += (_, _) => ForgetConnection();
-        var hold = new CheckBox { Text = Strings.Get("Private.Hold"), AutoSize = true };
-        var music = new CheckBox { Text = Strings.Get("Private.Music"), AutoSize = true, Checked = true };
-        var fallback = new CheckBox { Text = Strings.Get("Private.AudioFallback"), AutoSize = true };
+        var hold = new ShellCheck { Text = Strings.Get("Private.Hold"), AutoSize = true };
+        var music = new ShellCheck { Text = Strings.Get("Private.Music"), AutoSize = true, Checked = true };
+        var fallback = new ShellCheck { Text = Strings.Get("Private.AudioFallback"), AutoSize = true };
         var minutes = new NumericUpDown { Minimum = 1, Maximum = 240, Value = 5 };
-        var betas = new CheckBox { AutoSize = true, Text = Strings.Get("Private.IncludeBetas") };
+        var betas = new ShellCheck { AutoSize = true, Text = Strings.Get("Private.IncludeBetas") };
         bool reconnect = false;
         try
         {
@@ -161,7 +164,7 @@ internal sealed class PrivateForm : BrandedForm
             reconnect = false;
             _status.Text = Strings.Get("Private.StorageError");
         }
-        var editRules = new Button { Text = Strings.Get("Private.Rules"), AutoSize = true };
+        var editRules = new ShellButton { Text = Strings.Get("Private.Rules"), AutoSize = true };
         editRules.Click += (_, _) =>
         {
             using var dialog = new PrivateRulesForm(rules);
@@ -173,16 +176,19 @@ internal sealed class PrivateForm : BrandedForm
             }
             catch (Exception) { MessageBox.Show(this, Strings.Get("Private.StorageError"), Text); }
         };
-        var save = new Button { AutoSize = true, Text = Strings.Get("Private.SaveSettings") };
+        var save = new ShellButton { Tag = "primary", AutoSize = true, Text = Strings.Get("Private.SaveSettings") };
         fields.Controls.Add(hold);
         fields.Controls.Add(editRules);
         var feedback = new Label { AutoSize = true, MaximumSize = new Size(Dp(270), 0) };
         _status.MaximumSize = new Size(Dp(310), 0);
         var refreshUpdates = AddUpdateCheck(updates, betas, save);
         root.Controls.Add(Bar(_status, _connect), 0, 0);
-        root.Controls.Add(tabs, 0, 1);
+        root.Controls.Add(shell.Content, 0, 1);
         root.Controls.Add(Bar(feedback, save), 0, 2);
         Controls.Add(root);
+        Controls.Add(shell.Navigation);
+        shell.SelectPage("ConnectionTab");
+        ApplyTheme(ReadDark("AppsUseLightTheme"));
 
         PrivateProfile.Settings Draft() => new(_server.Text.Trim(), languages[language.SelectedIndex],
             startup.Checked, _remember.Checked, (int)minutes.Value, music.Checked, betas.Checked, fallback.Checked);
@@ -279,6 +285,8 @@ internal sealed class PrivateForm : BrandedForm
         };
     }
 
+
+
     protected override void WndProc(ref Message message)
     {
         const int wmEndSession = 0x0016;
@@ -355,8 +363,8 @@ internal sealed class PrivateForm : BrandedForm
 
     private Action AddUpdateCheck(TableLayoutPanel fields, CheckBox betas, Button save)
     {
-        var check = new Button { AutoSize = true, Text = Strings.Get("About.CheckUpdates") };
-        var download = new Button { AutoSize = true, Visible = false, Text = Strings.Get("About.UpdateDownload") };
+        var check = new ShellButton { AutoSize = true, Text = Strings.Get("About.CheckUpdates") };
+        var download = new ShellButton { Tag = "primary", AutoSize = true, Visible = false, Text = Strings.Get("About.UpdateDownload") };
         var result = new Label { AutoSize = true, MaximumSize = new Size(430, 0) };
         AppUpdateState? candidate = null;
         CancellationTokenSource? transfer = null;

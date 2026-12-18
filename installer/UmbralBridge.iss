@@ -1,5 +1,5 @@
 ﻿#ifndef MyAppVersion
-#define MyAppVersion "1.0.0-beta.1"
+#define MyAppVersion "1.0.0-beta.2"
 #endif
 
 ; The file version resource takes numbers only: a pre-release ("10.9.0-beta.1") keeps its
@@ -12,7 +12,7 @@
 
 #define MyAppName "UmbralBridge"
 #define MyAppExeName "UmbralBridge.exe"
-#define MyAppPublisher "genio720"
+#define MyAppPublisher "UmbralBridge"
 
 [Setup]
 AppId={{0E5C3ECC-F4D0-42A5-A715-4BC826F69F6F}
@@ -64,13 +64,19 @@ Name: "hungarian"; MessagesFile: "compiler:Languages\Hungarian.isl"
 english.TaskGroupPower=Physical PC
 spanish.TaskGroupPower=Equipo físico
 hungarian.TaskGroupPower=Fizikai számítógép
-english.TaskPower=Install and authorize the power service in Home Assistant
+english.TaskPower=Install the power service and pair this PC with Home Assistant
+english.PowerInfo=The service reports PC power before sign-in. Personal activity requires separate, optional pairing in the app.
+english.PowerPending=Pairing is pending. The power service was not installed. Run Setup again and select the power service under Physical PC. You can still pair your personal session separately.
 english.ReplacePower=Replace the current power service pairing (leave unchecked to keep it)
 english.PowerError=Could not configure the power service. Use the default Program Files folder and retry.
-hungarian.TaskPower=Az energiafigyelő szolgáltatás telepítése és engedélyezése a Home Assistantban
+hungarian.TaskPower=Az energiafigyelő szolgáltatás telepítése és a gép párosítása a Home Assistanttal
+hungarian.PowerInfo=A szolgáltatás bejelentkezés előtt is jelzi a gép állapotát. A személyes tevékenységhez külön, választható párosítás kell az alkalmazásban.
+hungarian.PowerPending=A párosítás elmaradt. Az energiafigyelő szolgáltatás nem települt. Futtasd újra a telepítőt, és válaszd a szolgáltatást a Fizikai számítógép résznél. A személyes munkamenetet külön párosíthatod.
 hungarian.ReplacePower=A meglévő párosítás cseréje (a megtartásához hagyd üresen)
 hungarian.PowerError=Az energiafigyelő szolgáltatás beállítása sikertelen. Használd az alapértelmezett Program Files mappát.
-spanish.TaskPower=Instalar y autorizar el servicio de energía en Home Assistant
+spanish.TaskPower=Instalar el servicio de energía y vincular este PC con Home Assistant
+spanish.PowerInfo=El servicio informa del estado del PC antes de iniciar sesión. Compartir actividad personal es opcional y requiere vincular la sesión por separado en la aplicación.
+spanish.PowerPending=La vinculación del equipo quedó pendiente. El servicio de energía no se instaló. Para retomarla, ejecuta el instalador y selecciona el servicio en «Equipo físico». Puedes vincular tu sesión personal por separado.
 spanish.ReplacePower=Reemplazar la vinculación actual del servicio (deja sin marcar para conservarla)
 spanish.PowerError=No se pudo configurar el servicio de energía. Usa la carpeta predeterminada de Archivos de programa y vuelve a intentarlo.
 spanish.TaskAutostart=Iniciar automáticamente al abrir sesión
@@ -121,7 +127,8 @@ hungarian.KioskTaskNotDisabled=A kioszk mód feladatát (UmbralBridge\Kiosk) nem
 hungarian.KioskTaskNotEnabled=A kioszk mód feladatát (UmbralBridge\Kiosk) nem sikerült visszakapcsolni. Amíg nincs bekapcsolva, a kioszk-felhasználóknál bezárás után nem jön vissza az alkalmazás.%n%nKapcsold be a Feladatütemezőben, vagy mentsd el újra a kioszk módot a UmbralBridgeben: Szolgáltatás, Kioszk mód.
 
 [Tasks]
-Name: "powerpair"; Description: "{code:PowerTaskDescription}"; GroupDescription: "{cm:TaskGroupPower}"; Flags: unchecked checkedonce
+Name: "powerfirst"; Description: "{cm:TaskPower}"; GroupDescription: "{cm:TaskGroupPower}"; Flags: checkedonce; Check: OfferPowerByDefault
+Name: "powerpair"; Description: "{code:PowerTaskDescription}"; GroupDescription: "{cm:TaskGroupPower}"; Flags: unchecked checkedonce; Check: not OfferPowerByDefault
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:TaskGroupStartup}"
 ; checkedonce: Setup remembers task selections across runs (UsePreviousTasks),
@@ -173,6 +180,10 @@ var
 
 procedure InitializeWizard();
 begin
+  WizardForm.SelectTasksLabel.Caption := CustomMessage('PowerInfo');
+  WizardForm.SelectTasksLabel.AdjustHeight;
+  WizardForm.TasksList.Top := WizardForm.SelectTasksLabel.Top + WizardForm.SelectTasksLabel.Height + ScaleY(8);
+  WizardForm.TasksList.Height := WizardForm.SelectTasksPage.ClientHeight - WizardForm.TasksList.Top;
   { Themed checkboxes and radio buttons can exceed the legacy bitmap width
     used by the task list. Reserve space inside each row before measurement. }
   with WizardForm.TasksList do
@@ -440,6 +451,11 @@ begin
   Result := RegKeyExists(HKLM64, 'SYSTEM\CurrentControlSet\Services\UmbralBridge.Power');
 end;
 
+function OfferPowerByDefault(): Boolean;
+begin
+  Result := IsFirstInstall() and not PowerInstalled();
+end;
+
 function PowerTaskDescription(Param: String): String;
 begin
   if PowerInstalled() then
@@ -450,7 +466,8 @@ end;
 
 function PowerPairRequested(): Boolean;
 begin
-  Result := (not WizardSilent()) and (not IsSilentUpdate()) and WizardIsTaskSelected('powerpair');
+  Result := (not WizardSilent()) and (not IsSilentUpdate()) and
+    (WizardIsTaskSelected('powerfirst') or WizardIsTaskSelected('powerpair'));
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -575,7 +592,9 @@ begin
           SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode) or ((ResultCode <> 0) and (ResultCode <> 3)) then
         MsgBox(CustomMessage('PowerError'), mbError, MB_OK)
       else if ResultCode = 0 then
-        PowerStopped := False;
+        PowerStopped := False
+      else if not PowerInstalled() then
+        MsgBox(CustomMessage('PowerPending'), mbInformation, MB_OK);
     end;
     RestorePower();
     { Launch the private client as the original user. }

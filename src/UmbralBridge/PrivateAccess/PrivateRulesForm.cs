@@ -13,12 +13,13 @@ internal sealed class PrivateRulesForm : BrandedForm
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = MaximizeBox = false;
+        Font = new Font("Segoe UI", 10f);
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         var panel = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(14) };
         Controls.Add(panel);
-        var window = new CheckBox { Text = Strings.Get("Private.SendWindow"), Checked = current.SendWindow, AutoSize = true };
-        var media = new CheckBox { Text = Strings.Get("Private.SendMedia"), Checked = current.SendMedia, AutoSize = true };
+        var window = new ShellCheck { Text = Strings.Get("Private.SendWindow"), Checked = current.SendWindow, AutoSize = true };
+        var media = new ShellCheck { Text = Strings.Get("Private.SendMedia"), Checked = current.SendMedia, AutoSize = true };
         panel.Controls.Add(window);
         panel.Controls.Add(media);
         int Dp(int value) => (int)Math.Round(value * DeviceDpi / 96f);
@@ -28,7 +29,7 @@ internal sealed class PrivateRulesForm : BrandedForm
         foreach (var title in new[] { "#", "Private.RuleName", "Private.RuleCondition", "Private.RulePattern" })
             grid.Controls.Add(new Label { Text = title == "#" ? title : Strings.Get(title), AutoSize = true });
         grid.Controls.Add(new Label { AutoSize = true });
-        var help = new Label { AutoSize = true, MaximumSize = new Size(Dp(590), 0), MinimumSize = new Size(0, Dp(44)) };
+        var help = new Label { Tag = "caption", AutoSize = true, MaximumSize = new Size(Dp(590), 0), MinimumSize = new Size(0, Dp(44)) };
         panel.Controls.Add(help);
         void Explain(int number, RuleKind condition) =>
             help.Text = $"#{number} · " + Strings.Get("Private.Help" + condition);
@@ -37,11 +38,11 @@ internal sealed class PrivateRulesForm : BrandedForm
         {
             var name = new TextBox { Width = Dp(170), MaxLength = 64, Text = rule.Name, AccessibleName = Strings.Get("Private.RuleName") };
             grid.Controls.Add(new Label { Text = (rows.Count + 1).ToString(), AutoSize = true, Anchor = AnchorStyles.Left });
-            var kind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Dp(208), AccessibleName = Strings.Get("Private.RuleCondition") };
+            var kind = new ShellCombo { Anchor = AnchorStyles.Left, DropDownStyle = ComboBoxStyle.DropDownList, Width = Dp(208), AccessibleName = Strings.Get("Private.RuleCondition") };
             foreach (var item in Enum.GetValues<RuleKind>()) kind.Items.Add(Strings.Get("Private.Rule" + item));
             var pattern = new TextBox { Width = Dp(165), AccessibleName = Strings.Get("Private.RulePattern"), MaxLength = 128, Text = rule.Text };
             int number = rows.Count + 1;
-            var browse = new Button { Text = "…", Width = Dp(32), Height = pattern.Height,
+            var browse = new ShellButton { Text = "…", Width = Dp(32), Height = pattern.Height,
                 AccessibleName = Strings.Get("Private.BrowseApp") };
             browse.Click += (_, _) =>
             {
@@ -67,10 +68,10 @@ internal sealed class PrivateRulesForm : BrandedForm
                 control.Enter += (_, _) => Explain(number, (RuleKind)kind.SelectedIndex);
             kind.SelectedIndex = (int)rule.Kind;
             rows.Add((kind, pattern, name));
-            grid.Controls.AddRange([name, kind, pattern, browse]);
+            grid.Controls.AddRange([new ShellField(name), kind, new ShellField(pattern), browse]);
         }
         Explain(1, current.Slots[0].Kind);
-        var save = new Button { Text = Strings.Get("Private.SaveRules"), AutoSize = true };
+        var save = new ShellButton { Tag = "primary", Text = Strings.Get("Private.SaveRules"), AutoSize = true };
         save.Click += (_, _) =>
         {
             var slots = new List<LocalRule>();
@@ -88,7 +89,7 @@ internal sealed class PrivateRulesForm : BrandedForm
             Result = new PrivateRules(window.Checked, media.Checked, slots.ToArray());
             DialogResult = DialogResult.OK;
         };
-        var cancel = new Button { Text = Strings.Get("Private.Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
+        var cancel = new ShellButton { Text = Strings.Get("Private.Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
         var buttons = new FlowLayoutPanel { AutoSize = true };
         buttons.Controls.AddRange([save, cancel]);
         panel.Controls.Add(buttons);

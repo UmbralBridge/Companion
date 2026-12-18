@@ -1,4 +1,5 @@
 using System.Globalization;
+using UmbralBridge.Companion.PrivateAccess;
 
 namespace UmbralBridge.Companion.PowerService;
 
@@ -13,6 +14,7 @@ internal sealed class PowerPairForm : BrandedForm
         StartPosition = FormStartPosition.CenterScreen;
         MaximizeBox = MinimizeBox = false;
         FormBorderStyle = FormBorderStyle.FixedDialog;
+        Font = new Font("Segoe UI", 10f);
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         int Dp(int x) => (int)Math.Round(x * DeviceDpi / 96d);
@@ -32,7 +34,7 @@ internal sealed class PowerPairForm : BrandedForm
         TextBox Field(bool secret) {
             var input = new TextBox { UseSystemPasswordChar = secret, Dock = DockStyle.Top,
                 Margin = new Padding(0, 0, 0, Dp(8)) };
-            panel.Controls.Add(input);
+            panel.Controls.Add(new ShellField(input) { Margin = input.Margin });
             return input;
         }
         Caption(T("As a Home Assistant admin, open Private PCs → Administration → Pair physical PC. Paste the setup data below and check the address.",
@@ -71,7 +73,7 @@ internal sealed class PowerPairForm : BrandedForm
         panel.Controls.Add(buttons);
         Button ActionButton(string text)
         {
-            var button = new Button { Text = text, AutoSize = true, Padding = new Padding(Dp(8), Dp(3), Dp(8), Dp(3)),
+            var button = new ShellButton { Text = text, AutoSize = true, Padding = new Padding(Dp(8), Dp(3), Dp(8), Dp(3)),
                 Margin = new Padding(Dp(8), Dp(8), 0, 0) };
             buttons.Controls.Add(button);
             return button;
@@ -80,6 +82,7 @@ internal sealed class PowerPairForm : BrandedForm
         skip.DialogResult = DialogResult.Cancel;
         CancelButton = skip;
         var pair = ActionButton(T("Pair", "Vincular", "Párosítás"));
+        pair.Tag = "primary";
         AcceptButton = pair;
         FormClosing += (_, e) => e.Cancel = !buttons.Enabled && e.CloseReason == CloseReason.UserClosing;
         pair.Click += async (_, _) =>

@@ -7,6 +7,9 @@ namespace UmbralBridge.Companion.PrivateAccess;
 internal sealed record Player(string Id, string Name, string Kind, bool Playing, bool Toggle,
     bool Foreground = false, bool Current = false, Session? Native = null, VideoControl Decoder = default)
 {
+    // An adapter must implement explicit, identity-bound play/pause for group control.
+    internal Func<bool, CancellationToken, Task<bool>>? SetPlaying { get; init; }
+    internal int SourcePid { get; init; }
     internal string State => Playing ? "playing" : "paused";
     internal string Title { get; set; } = "";
 
@@ -24,9 +27,10 @@ internal sealed record Player(string Id, string Name, string Kind, bool Playing,
     internal async Task ToggleAsync(CancellationToken token)
     {
         if (!Toggle) return;
-        if (Native is null) { Decoder.Toggle(); return; }
         try
         {
+            if (SetPlaying is not null) { await SetPlaying(!Playing, token); return; }
+            if (Native is null) { Decoder.Toggle(); return; }
             var info = Native.GetPlaybackInfo();
             if (info?.Controls.IsPlayPauseToggleEnabled == true &&
                 info.PlaybackStatus == (Playing ? Status.Playing : Status.Paused))
@@ -107,9 +111,14 @@ internal sealed class MediaSessions
                     };
                     if (!_ids.TryGetValue(session, out var id)) _ids[session] = id = Guid.NewGuid().ToString("N");
                     var name = Label(session.SourceAppUserModelId);
+                    var explicitControl = info.PlaybackStatus == Status.Playing ? info.Controls.IsPauseEnabled : info.Controls.IsPlayEnabled;
                     players.Add(new(id, name, kind, info.PlaybackStatus == Status.Playing,
-                        info.Controls.IsPlayPauseToggleEnabled, name.Length > 0 &&
-                        name.Equals(process, StringComparison.OrdinalIgnoreCase), session.Equals(current), session));
+                        info.Controls.IsPlayPauseToggleEnabled || explicitControl, name.Length > 0 &&
+                        name.Equals(process, StringComparison.OrdinalIgnoreCase), session.Equals(current), session)
+                    {
+                        SetPlaying = explicitControl
+                            ? (play, token) => SetNativeAsync(session, play, token) : null
+                    });
                 }
                 catch (Exception) { native = null; }
             }
@@ -117,6 +126,15 @@ internal sealed class MediaSessions
         }
         catch (Exception) { native = null; _ids.Clear(); players.Clear(); }
         return players;
+    }
+
+    private static async Task<bool> SetNativeAsync(Session session, bool play, CancellationToken token)
+    {
+        var info = session.GetPlaybackInfo();
+        if (info?.PlaybackStatus != (play ? Status.Paused : Status.Playing)) return false;
+        if (play && info.Controls.IsPlayEnabled) return await session.TryPlayAsync().AsTask(token);
+        if (!play && info.Controls.IsPauseEnabled) return await session.TryPauseAsync().AsTask(token);
+        return false;
     }
 
     internal static string ContentTitle(string caption, string player)
@@ -147,7 +165,8 @@ internal sealed class MediaSessions
             var name = focused ? Label(process) : previous!.Name;
             var text = caption(target);
             if (text is null || name.Length == 0 || (!focused && string.IsNullOrWhiteSpace(text)) ||
-                players.Any(p => !p.Decoder.Available && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                players.Any(p => p.SourcePid > 0 ? p.SourcePid == target.ProcessId :
+                    !p.Decoder.Available && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
             {
                 _decoders.Remove(target);
                 continue;

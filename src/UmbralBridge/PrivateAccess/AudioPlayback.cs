@@ -23,6 +23,8 @@ internal sealed class AudioPlayback
         return _firstSignal.Values.Any(start => now - start >= 4000) ? true : null;
     }
 
+    internal IEnumerable<int> Sustained => _firstSignal.Where(p => _lastSample - p.Value >= 4000).Select(p => p.Key);
+
     internal static HashSet<int>? ReadSources()
     {
         try

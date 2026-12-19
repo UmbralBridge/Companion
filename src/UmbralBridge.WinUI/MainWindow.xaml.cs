@@ -13,16 +13,21 @@ namespace UmbralBridge.WinUI;
 public sealed partial class MainWindow : Window
 {
     private bool ready;
-    private bool connected;
     private readonly PreviewProfile profile;
     private readonly string[] languages = [Strings.SystemLanguage, .. Strings.AvailableLanguages];
     private PreviewSettings saved = PreviewSettings.Default;
     private PrivateRules rules = PrivateRules.Default;
     private bool readFailed;
 
-    internal MainWindow(string folder)
+    internal MainWindow(string folder, string profileName)
     {
         InitializeComponent();
+        credentials = new PrivateProfile(CredentialRoot + profileName);
+        Closed += (_, _) =>
+        {
+            closed = true;
+            StopSession();
+        };
         profile = new PreviewProfile(folder);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragArea);
@@ -43,6 +48,7 @@ public sealed partial class MainWindow : Window
         try { saved = profile.Load(); }
         catch (Exception) { readFailed = true; }
         ApplySettings(saved);
+        RestoreConnection();
         AppWindow.Closing += ConfirmClose;
         ready = true;
         Changed();
@@ -162,9 +168,7 @@ public sealed partial class MainWindow : Window
         UpdateHint.Text = PreviewText("La vista previa no busca ni instala actualizaciones.", "This preview does not check for or install updates.");
         PreviewLabel.Text = PreviewText("Vista previa", "Preview");
         ServerField.Header = Strings.Get("Private.Server");
-        DemoNotice.Title = PreviewText("Sin conexión real", "Offline preview");
-        DemoNotice.Message = PreviewText("Los datos de esta demostración son ficticios.", "This demonstration uses sample data.");
-        UpdateSimulation();
+        LocalizeConnection();
         SystemTheme.Text = PreviewText("Sistema", "System");
         LightTheme.Text = PreviewText("Claro", "Light");
         DarkTheme.Text = PreviewText("Oscuro", "Dark");
@@ -181,7 +185,7 @@ public sealed partial class MainWindow : Window
         Save.IsEnabled = !readFailed && valid && !saved.Matches(Read());
         if (readFailed) { Status.Text = Strings.Get("Private.StorageError"); return; }
         Status.Text = !valid ? PreviewText("Escribe entre 1 y 240 minutos enteros.", "Enter a whole number from 1 to 240.") :
-            Save.IsEnabled ? Strings.Get("Private.Unsaved") : PreviewText("Perfil de prueba local. Sin efecto en Companion instalado.", "Local preview. The installed Companion is unaffected.");
+            Save.IsEnabled ? Strings.Get("Private.Unsaved") : PreviewText("Perfil WinUI independiente.", "Independent WinUI profile.");
     }
 
     // The WinUI NumberBox template hosts the editable text in InputBox.
@@ -214,18 +218,6 @@ public sealed partial class MainWindow : Window
         ready = true;
         Changed();
         Status.Text = Strings.Get("Private.SettingsSaved");
-    }
-
-    private void ToggleConnection(object sender, RoutedEventArgs args)
-    {
-        connected = !connected;
-        UpdateSimulation();
-    }
-
-    private void UpdateSimulation()
-    {
-        Simulate.Content = connected ? PreviewText("Finalizar simulación", "Stop simulation") : PreviewText("Simular conexión", "Simulate connection");
-        ConnectionState.Text = connected ? PreviewText("Conexión simulada.", "Simulated connection.") : PreviewText("Simulación detenida.", "Simulation stopped.");
     }
 
 }

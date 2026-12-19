@@ -10,6 +10,21 @@ namespace UmbralBridge.WinUI;
 
 public sealed partial class MainWindow
 {
+    private static async Task CaptureAsync(FrameworkElement element, string path, double dpi)
+    {
+        var image = new RenderTargetBitmap();
+        await image.RenderAsync(element);
+        if (Math.Abs(image.PixelWidth - element.ActualWidth * element.XamlRoot.RasterizationScale) > 1)
+            throw new InvalidOperationException("Native resolution");
+        var pixels = await image.GetPixelsAsync();
+        using var file = File.Create(path);
+        using var output = file.AsRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
+            (uint)image.PixelWidth, (uint)image.PixelHeight, dpi, dpi, pixels.ToArray());
+        await encoder.FlushAsync();
+    }
+
     // Explicit smoke test for this isolated preview. Never touches Companion settings.
     internal async void CheckPreview(string folder)
     {
@@ -31,6 +46,22 @@ public sealed partial class MainWindow
             Require(!Save.IsEnabled, "Restore initial value");
             Nav.SelectedItem = Nav.MenuItems[0];
             Require(Connection.Visibility == Visibility.Visible, "Connection");
+            Require(!paired && !credentialError, "Isolated credential profile");
+            ServerField.Text = "http://example.invalid";
+            PairingCode.Password = "bad";
+            await StartSessionAsync();
+            Require(statusKey == "Private.UrlInvalid" && PairingCode.Password == "", "HTTPS only");
+            ServerField.Text = "https://example.invalid";
+            await StartSessionAsync();
+            Require(statusKey == "Private.CodeRequired" && session == null, "Missing code");
+            ServerField.Text = "";
+            statusKey = "Private.Disconnected";
+            RenderConnection();
+            await Task.Delay(450);
+            await CaptureAsync(Root, Path.Combine(folder, "WinUI-Connection.png"), Root.XamlRoot.RasterizationScale * 96);
+#if DEBUG
+            await CheckLoopbackAsync();
+#endif
             Nav.SelectedItem = Nav.MenuItems[2];
             Require(Updates.Visibility == Visibility.Visible, "Updates");
             Nav.SelectedItem = Nav.MenuItems[1];
@@ -47,17 +78,7 @@ public sealed partial class MainWindow
                 double Left(FrameworkElement element) =>
                     element.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point()).X;
                 Console.WriteLine($"{name}: {Root.ActualWidth} x {Root.ActualHeight}, pane={Nav.IsPaneOpen}, heading={Left(Heading)}, right={Left(Save) + Save.ActualWidth}");
-                var image = new RenderTargetBitmap();
-                await image.RenderAsync(Root);
-                Console.WriteLine($"Pixels: {image.PixelWidth} x {image.PixelHeight}");
-                Require(Math.Abs(image.PixelWidth - Root.ActualWidth * scale) <= 1, "Native resolution");
-                var pixels = await image.GetPixelsAsync();
-                using var file = File.Create(Path.Combine(outputDirectory.FullName, $"WinUI-{name}.png"));
-                using var output = file.AsRandomAccessStream();
-                var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
-                encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
-                    (uint)image.PixelWidth, (uint)image.PixelHeight, dpi, dpi, pixels.ToArray());
-                await encoder.FlushAsync();
+                await CaptureAsync(Root, Path.Combine(folder, $"WinUI-{name}.png"), dpi);
                 double bottom = Save.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point()).Y + Save.ActualHeight;
                 Require(Math.Abs(Root.ActualHeight - bottom - 21) <= 1, "Footer margin");
                 Require(Math.Abs(Left(Save) + Save.ActualWidth - Left(Appearance) - Appearance.ActualWidth) <= 1,
@@ -136,7 +157,7 @@ public sealed partial class MainWindow
             catch (InvalidDataException) { }
             Require(profile.Load().Matches(reloaded), "Invalid draft must not replace saved profile");
             Require(!Save.IsEnabled, "Save preview");
-            var reopened = new MainWindow(folder);
+            var reopened = new MainWindow(folder, "Checks\\" + Guid.NewGuid().ToString("N"));
             try
             {
                 reopened.Activate();

@@ -10,7 +10,7 @@ namespace UmbralBridge.Companion.PrivateAccess;
 internal sealed class DeviceDeniedException : Exception { }
 
 /// <summary>A separate connection. No discovery, event bus, MQTT or fallback to public sensors.</summary>
-internal sealed class PrivateClient : IDisposable
+internal sealed partial class PrivateClient : IDisposable
 {
     private ClientWebSocket _socket = new();
     private int _id;

@@ -14,7 +14,7 @@ public partial class App : Application
         string folder = check ? Directory.CreateTempSubdirectory("UmbralBridge-Preview-").FullName :
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "UmbralBridge", "WinUI-Preview");
-        window = new MainWindow(folder);
+        window = new MainWindow(folder, check ? "Checks\\" + Guid.NewGuid().ToString("N") : "Preview");
         window.Activate();
         if (check) window.CheckPreview(folder);
     }

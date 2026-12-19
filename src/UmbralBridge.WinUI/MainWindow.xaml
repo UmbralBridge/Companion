@@ -131,10 +131,19 @@
             </Button>
           </StackPanel>
           <StackPanel x:Name="Connection" Visibility="Collapsed" Spacing="12">
-            <InfoBar IsOpen="True" x:Name="DemoNotice" IsClosable="False" Title="Sin conexión real" Message="Los datos de esta demostración son ficticios."/>
-            <TextBox Header="Dirección de Home Assistant" x:Name="ServerField" Text="https://homeassistant.local:8123" IsReadOnly="True"/>
-            <TextBlock x:Name="ConnectionState" Text="Simulación detenida."/>
-            <Button x:Name="Simulate" Content="Simular conexión" Click="ToggleConnection"/>
+            <InfoBar x:Name="ConnectionNotice" IsOpen="True" IsClosable="False" />
+            <StackPanel Style="{StaticResource PanelStyle}" Padding="16" Spacing="14">
+              <TextBox x:Name="ServerField" PlaceholderText="https://homeassistant.local:8123"
+                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+              <PasswordBox x:Name="PairingCode" PasswordRevealMode="Hidden" MaxLength="128" />
+              <CheckBox x:Name="RememberDevice" />
+              <TextBlock x:Name="SharingHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+              <StackPanel Spacing="10">
+                <Button x:Name="ConnectButton" Style="{StaticResource AccentButtonStyle}" Click="ToggleConnection"/>
+                <Button x:Name="ForgetButton" Click="ForgetConnection"/>
+              </StackPanel>
+            </StackPanel>
+            <TextBlock x:Name="ConnectionState" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
           </StackPanel>
           <StackPanel x:Name="Updates" Visibility="Collapsed" Spacing="12">
             <TextBlock Text="Canal de actualizaciones" x:Name="ChannelTitle" Style="{StaticResource GroupTitle}"/>

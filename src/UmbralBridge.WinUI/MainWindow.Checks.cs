@@ -37,22 +37,64 @@ public sealed partial class MainWindow
             Require(Preferences.Visibility == Visibility.Visible, "Preferences");
             Audio.IsOn = true;
             Require(Save.IsEnabled, "Changed draft");
+            double scale = Root.XamlRoot.RasterizationScale;
+            uint dpi = GetDpiForWindow(Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id));
+            Console.WriteLine($"DPI={dpi}, XAML={scale}");
+            Require(Math.Abs(dpi / 96d - scale) < 0.01, "DPI mismatch");
+            async Task Snapshot(string name)
+            {
+                await Task.Delay(600);
+                double Left(FrameworkElement element) =>
+                    element.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point()).X;
+                Console.WriteLine($"{name}: {Root.ActualWidth} x {Root.ActualHeight}, pane={Nav.IsPaneOpen}, heading={Left(Heading)}, right={Left(Save) + Save.ActualWidth}");
+                var image = new RenderTargetBitmap();
+                await image.RenderAsync(Root);
+                Console.WriteLine($"Pixels: {image.PixelWidth} x {image.PixelHeight}");
+                Require(Math.Abs(image.PixelWidth - Root.ActualWidth * scale) <= 1, "Native resolution");
+                var pixels = await image.GetPixelsAsync();
+                using var file = File.Create(Path.Combine(outputDirectory.FullName, $"WinUI-{name}.png"));
+                using var output = file.AsRandomAccessStream();
+                var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
+                encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
+                    (uint)image.PixelWidth, (uint)image.PixelHeight, dpi, dpi, pixels.ToArray());
+                await encoder.FlushAsync();
+                Require(Math.Abs(Left(Heading) - Left(Scroll) - 26) < 3, "Unexpected content offset");
+                foreach (var control in new FrameworkElement[] { Appearance, LanguageChoice, Plus, Hold, Save })
+                    Require(Left(control) >= Left(Scroll) && Left(control) + control.ActualWidth <= Root.ActualWidth,
+                        $"{control.Name} outside viewport");
+            }
             foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light })
             {
                 Root.RequestedTheme = theme;
                 ThemeLabel.Text = theme == ElementTheme.Dark ? "Oscuro" : "Claro";
-                await Task.Delay(600);
+                await Snapshot(theme.ToString());
                 Require(Root.ActualTheme == theme && Audio.IsOn, "Theme preserves draft");
-                var image = new RenderTargetBitmap();
-                await image.RenderAsync(Root);
-                var pixels = await image.GetPixelsAsync();
-                using var file = File.Create(Path.Combine(outputDirectory.FullName, $"WinUI-{theme}.png"));
-                using var output = file.AsRandomAccessStream();
-                var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
-                encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
-                    (uint)image.PixelWidth, (uint)image.PixelHeight, 96, 96, pixels.ToArray());
-                await encoder.FlushAsync();
             }
+            Root.RequestedTheme = ElementTheme.Dark;
+            ThemeLabel.Text = "Oscuro";
+            var original = AppWindow.Size;
+            Nav.IsPaneOpen = false;
+            await Snapshot("Collapsed");
+            Require(!Nav.IsPaneOpen, "Collapse navigation");
+            var presenter = (Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter;
+            presenter.Maximize();
+            await Snapshot("Maximized");
+            presenter.Restore();
+            await Task.Delay(400);
+            AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(540 * scale), (int)(420 * scale)));
+            await Snapshot("Compact");
+            Require(Nav.DisplayMode == Microsoft.UI.Xaml.Controls.NavigationViewDisplayMode.Compact, "Icon rail");
+            Scroll.ChangeView(null, Scroll.ScrollableHeight, null, true);
+            await Task.Delay(300);
+            double saveTop = Save.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point()).Y;
+            Require(saveTop >= DragArea.ActualHeight && saveTop + Save.ActualHeight <= Root.ActualHeight,
+                "Save unreachable in compact window");
+            Scroll.ChangeView(null, 0, null, true);
+            AppWindow.Resize(original);
+            await Task.Delay(400);
+            Nav.IsPaneOpen = true;
+            await Snapshot("Restored");
+            Require(Nav.IsPaneOpen && Audio.IsOn, "Reopen pane and preserve draft");
             CommitDraft();
             Require(!Save.IsEnabled, "Save preview");
         }

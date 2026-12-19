@@ -24,10 +24,17 @@ public sealed partial class MainWindow : Window
         SetTitleBar(DragArea);
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         double scale = GetDpiForWindow(Win32Interop.GetWindowFromWindowId(AppWindow.Id)) / 96d;
-        AppWindow.Resize(new SizeInt32(Math.Min(area.Width, (int)(990 * scale)),
-                                       Math.Min(area.Height, (int)(760 * scale))));
+        SetMinimumSize(scale);
+        int width = Math.Min(area.Width, (int)(990 * scale));
+        int height = Math.Min(area.Height, (int)(760 * scale));
+        AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - width) / 2,
+            area.Y + (area.Height - height) / 2, width, height));
         Root.ActualThemeChanged += (_, _) => ApplyTheme();
-        Root.Loaded += (_, _) => ApplyTheme();
+        Root.Loaded += (_, _) =>
+        {
+            ApplyTheme();
+            Root.XamlRoot.Changed += (root, _) => SetMinimumSize(root.RasterizationScale);
+        };
         Nav.SelectedItem = Nav.MenuItems[1];
         saved = Read();
         ready = true;
@@ -36,6 +43,15 @@ public sealed partial class MainWindow : Window
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    private void SetMinimumSize(double scale)
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter presenter) return;
+        int width = (int)Math.Ceiling(540 * scale);
+        int height = (int)Math.Ceiling(420 * scale);
+        if (presenter.PreferredMinimumWidth != width) presenter.PreferredMinimumWidth = width;
+        if (presenter.PreferredMinimumHeight != height) presenter.PreferredMinimumHeight = height;
+    }
 
     private void ApplyTheme()
     {

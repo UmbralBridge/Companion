@@ -50,15 +50,16 @@
       </StackPanel>
     </Grid>
     <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" ExpandedModeThresholdWidth="760"
-        CompactModeThresholdWidth="560" OpenPaneLength="215" IsSettingsVisible="False"
+        CompactModeThresholdWidth="0" OpenPaneLength="215" IsSettingsVisible="False"
         IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="True" SelectionChanged="Navigate">
       <NavigationView.MenuItems>
           <NavigationViewItem Content="Conexión" Tag="Conexión"><NavigationViewItem.Icon><FontIcon Glyph="&#xE71B;"/></NavigationViewItem.Icon></NavigationViewItem>
           <NavigationViewItem Content="Preferencias" Tag="Preferencias"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon></NavigationViewItem>
           <NavigationViewItem Content="Actualizaciones" Tag="Actualizaciones"><NavigationViewItem.Icon><FontIcon Glyph="&#xE895;"/></NavigationViewItem.Icon></NavigationViewItem>
       </NavigationView.MenuItems>
-      <ScrollViewer x:Name="Scroll" Background="{ThemeResource CanvasBrush}">
-        <StackPanel Padding="26,18,26,24" MaxWidth="890" Spacing="12">
+      <ScrollViewer x:Name="Scroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                    HorizontalContentAlignment="Stretch" Background="{ThemeResource CanvasBrush}">
+        <StackPanel Padding="26,18,26,24" Spacing="12">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock x:Name="Heading" Text="Preferencias" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
             <Button Grid.Column="1" x:Name="Appearance" AutomationProperties.Name="Tema de la vista previa">

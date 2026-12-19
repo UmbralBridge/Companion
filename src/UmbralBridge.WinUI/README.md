@@ -14,4 +14,4 @@ The preview opens Preferences in Spanish and follows the Windows app theme. Use 
 
 ## Smoke test
 
-Run `dotnet run -c Release --no-build -- --check-ui` on an interactive Windows desktop. This checks navigation, minute bounds, draft changes, theme switching and saving. It writes two PNGs of the XAML content to a new temporary directory, then closes. The system caption buttons are drawn outside this content. A nonzero exit code indicates failure.
+Run `dotnet run -c Release --no-build -- --check-ui` on an interactive Windows desktop. This checks navigation, minute bounds, draft changes, theme switching and saving. It also checks rendering at the monitor scale, horizontal bounds with the pane collapsed, maximized and restored layouts, and access to Save by vertical scrolling at the 540 × 420 logical minimum. It writes six PNGs of the XAML content to a new temporary directory, then closes. The system caption buttons are drawn outside this content. A nonzero exit code indicates failure.

@@ -10,9 +10,12 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        window = new MainWindow();
+        bool check = Array.IndexOf(Environment.GetCommandLineArgs(), "--check-ui") >= 0;
+        string folder = check ? Directory.CreateTempSubdirectory("UmbralBridge-Preview-").FullName :
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "UmbralBridge", "WinUI-Preview");
+        window = new MainWindow(folder);
         window.Activate();
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--check-ui") >= 0)
-            window.CheckPreview();
+        if (check) window.CheckPreview(folder);
     }
 }

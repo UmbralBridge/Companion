@@ -46,7 +46,7 @@
         <TextBlock FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center">
           <Run Text="Umbral" Foreground="{ThemeResource BrandBrush}"/><Run Text="Bridge" Foreground="{ThemeResource EndBrush}"/>
         </TextBlock>
-        <TextBlock Text="Vista previa" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <TextBlock Text="Vista previa" x:Name="PreviewLabel" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
       </StackPanel>
     </Grid>
     <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" ExpandedModeThresholdWidth="760"
@@ -66,9 +66,9 @@
             <Button Grid.Column="1" x:Name="Appearance" AutomationProperties.Name="Tema de la vista previa">
               <Button.Flyout>
                 <MenuFlyout>
-                  <MenuFlyoutItem Text="Sistema" Tag="Default" Click="SetTheme"/>
-                  <MenuFlyoutItem Text="Claro" Tag="Light" Click="SetTheme"/>
-                  <MenuFlyoutItem Text="Oscuro" Tag="Dark" Click="SetTheme"/>
+                  <MenuFlyoutItem Text="Sistema" x:Name="SystemTheme" Tag="Default" Click="SetTheme"/>
+                  <MenuFlyoutItem Text="Claro" x:Name="LightTheme" Tag="Light" Click="SetTheme"/>
+                  <MenuFlyoutItem Text="Oscuro" x:Name="DarkTheme" Tag="Dark" Click="SetTheme"/>
                 </MenuFlyout>
               </Button.Flyout>
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -81,29 +81,20 @@
             <TextBlock Text="General" Style="{StaticResource GroupTitle}"/>
         <StackPanel Style="{StaticResource PanelStyle}">
           <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
-            <TextBlock Style="{StaticResource Caption}" Text="Idioma de la interfaz"/>
-            <ComboBox Grid.Column="1" AutomationProperties.Name="Idioma de la interfaz" SelectedIndex="0" SelectionChanged="Changed" x:Name="LanguageChoice">
-              <x:String>Idioma de Windows</x:String>
-              <x:String>Español</x:String>
-              <x:String>English</x:String>
-              <x:String>Deutsch</x:String>
-              <x:String>Italiano</x:String>
-              <x:String>Magyar</x:String>
-              <x:String>Русский</x:String>
-              <x:String>简体中文</x:String>
-            </ComboBox>
+            <TextBlock Style="{StaticResource Caption}" x:Name="LanguageCaption" Text="Idioma de la interfaz"/>
+            <ComboBox Grid.Column="1" AutomationProperties.Name="Idioma de la interfaz" SelectionChanged="Changed" x:Name="LanguageChoice"/>
           </Grid>
           <Rectangle Height="1" Fill="{ThemeResource LineBrush}"/>
           <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
-            <TextBlock Style="{StaticResource Caption}" Text="Iniciar al abrir sesión"/>
+            <TextBlock Style="{StaticResource Caption}" x:Name="StartupCaption" Text="Iniciar al abrir sesión"/>
             <ToggleSwitch Grid.Column="1" x:Name="Startup" OnContent="" OffContent="" MinWidth="0" IsOn="True"
                           AutomationProperties.Name="Iniciar al abrir sesión" Toggled="Changed"/>
           </Grid>
         </StackPanel>
-            <TextBlock Text="Actividad" Style="{StaticResource GroupTitle}"/>
+            <TextBlock Text="Actividad" x:Name="ActivityTitle" Style="{StaticResource GroupTitle}"/>
         <StackPanel Style="{StaticResource PanelStyle}">
           <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
-            <TextBlock Style="{StaticResource Caption}" Text="Tiempo de inactividad"/>
+            <TextBlock Style="{StaticResource Caption}" x:Name="IdleCaption" Text="Tiempo de inactividad"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
               <RepeatButton Content="−" AutomationProperties.Name="Restar un minuto" Click="Decrease" x:Name="Minus"/>
               <NumberBox x:Name="Minutes" Minimum="1" Maximum="240" Value="5" Width="48" MinWidth="0" Loaded="CenterMinutes" Padding="4,6,4,5" SmallChange="1"
@@ -114,19 +105,19 @@
           </Grid>
           <Rectangle Height="1" Fill="{ThemeResource LineBrush}"/>
           <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
-            <TextBlock Style="{StaticResource Caption}" Text="Contar la música como actividad"/>
+            <TextBlock Style="{StaticResource Caption}" x:Name="MusicCaption" Text="Contar la música como actividad"/>
             <ToggleSwitch Grid.Column="1" x:Name="Music" OnContent="" OffContent="" MinWidth="0" IsOn="True"
                           AutomationProperties.Name="Contar la música como actividad" Toggled="Changed"/>
           </Grid>
           <Rectangle Height="1" Fill="{ThemeResource LineBrush}"/>
           <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
-            <TextBlock Style="{StaticResource Caption}" Text="Detectar audio sostenido (experimental)"/>
+            <TextBlock Style="{StaticResource Caption}" x:Name="AudioCaption" Text="Detectar audio sostenido (experimental)"/>
             <ToggleSwitch Grid.Column="1" x:Name="Audio" OnContent="" OffContent="" MinWidth="0" IsOn="False"
                           AutomationProperties.Name="Detectar audio sostenido (experimental)" Toggled="Changed"/>
           </Grid>
           <Rectangle Height="1" Fill="{ThemeResource LineBrush}"/>
           <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
-            <TextBlock Style="{StaticResource Caption}" Text="Mantener el PC activo hasta cerrar la app"/>
+            <TextBlock Style="{StaticResource Caption}" x:Name="HoldCaption" Text="Mantener el PC activo hasta cerrar la app"/>
             <ToggleSwitch Grid.Column="1" x:Name="Hold" OnContent="" OffContent="" MinWidth="0" IsOn="False"
                           AutomationProperties.Name="Mantener el PC activo hasta cerrar la app" Toggled="Changed"/>
           </Grid>
@@ -134,32 +125,32 @@
             <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" CornerRadius="9" Click="OpenPrivacy">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                 <FontIcon Glyph="&#xEA18;" Foreground="{ThemeResource BrandBrush}"/>
-                <TextBlock Grid.Column="1" Text="Privacidad y reglas locales" TextWrapping="Wrap"/>
+                <TextBlock Grid.Column="1" x:Name="RulesCaption" Text="Privacidad y reglas locales" TextWrapping="Wrap"/>
                 <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="13"/>
               </Grid>
             </Button>
           </StackPanel>
           <StackPanel x:Name="Connection" Visibility="Collapsed" Spacing="12">
-            <InfoBar IsOpen="True" IsClosable="False" Title="Sin conexión real" Message="Los datos de esta demostración son ficticios."/>
-            <TextBox Header="Dirección de Home Assistant" Text="https://homeassistant.local:8123" IsReadOnly="True"/>
+            <InfoBar IsOpen="True" x:Name="DemoNotice" IsClosable="False" Title="Sin conexión real" Message="Los datos de esta demostración son ficticios."/>
+            <TextBox Header="Dirección de Home Assistant" x:Name="ServerField" Text="https://homeassistant.local:8123" IsReadOnly="True"/>
             <TextBlock x:Name="ConnectionState" Text="Simulación detenida."/>
             <Button x:Name="Simulate" Content="Simular conexión" Click="ToggleConnection"/>
           </StackPanel>
           <StackPanel x:Name="Updates" Visibility="Collapsed" Spacing="12">
-            <TextBlock Text="Canal de actualizaciones" Style="{StaticResource GroupTitle}"/>
+            <TextBlock Text="Canal de actualizaciones" x:Name="ChannelTitle" Style="{StaticResource GroupTitle}"/>
         <StackPanel Style="{StaticResource PanelStyle}">
           <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
-            <TextBlock Style="{StaticResource Caption}" Text="Incluir versiones preliminares"/>
+            <TextBlock Style="{StaticResource Caption}" x:Name="BetasCaption" Text="Incluir versiones preliminares"/>
             <ToggleSwitch Grid.Column="1" x:Name="Betas" OnContent="" OffContent="" MinWidth="0" IsOn="True"
                           AutomationProperties.Name="Incluir versiones preliminares" Toggled="Changed"/>
           </Grid>
         </StackPanel>
-            <TextBlock Text="La vista previa no busca ni instala actualizaciones." TextWrapping="Wrap"/>
+            <TextBlock Text="La vista previa no busca ni instala actualizaciones." x:Name="UpdateHint" TextWrapping="Wrap"/>
           </StackPanel>
         </StackPanel>
         </ScrollViewer>
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="26,12,26,21">
-            <TextBlock x:Name="Status" Text="Los cambios solo duran hasta cerrar esta ventana." Style="{StaticResource Caption}"
+            <TextBlock x:Name="Status" Text="Perfil local de prueba." Style="{StaticResource Caption}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
             <Button x:Name="Save" Grid.Column="1" Content="Guardar configuración" IsEnabled="False" Click="SavePreview"
                     Style="{StaticResource AccentButtonStyle}" Padding="18,9"/>

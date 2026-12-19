@@ -11,11 +11,11 @@ namespace UmbralBridge.WinUI;
 public sealed partial class MainWindow
 {
     // Explicit smoke test for this isolated preview. Never touches Companion settings.
-    internal async void CheckPreview()
+    internal async void CheckPreview(string folder)
     {
         try
         {
-            var outputDirectory = Directory.CreateTempSubdirectory("UmbralBridge-Preview-");
+            var outputDirectory = new DirectoryInfo(folder);
             Console.WriteLine(outputDirectory.FullName);
             await Task.Delay(700);
             void Require(bool condition, string step)
@@ -102,14 +102,57 @@ public sealed partial class MainWindow
             Nav.IsPaneOpen = true;
             await Snapshot("Restored");
             Require(Nav.IsPaneOpen && Audio.IsOn, "Reopen pane and preserve draft");
+            var dialog = CreateRulesDialog();
+            var show = dialog.ShowAsync();
+            await Task.Delay(600);
+            var panel = (Microsoft.UI.Xaml.Controls.StackPanel)((Microsoft.UI.Xaml.Controls.ScrollViewer)dialog.Content).Content;
+            Require(panel.Children.Count == 7, "Privacy switches and four rules");
+            ((Microsoft.UI.Xaml.Controls.ToggleSwitch)panel.Children[0]).IsOn = false;
+            dialog.Hide();
+            await show;
+            Require(rules.SendWindow, "Cancel privacy edits");
+            var row = new RuleRow(rules.Slots[0], 1);
+            row.Kind.SelectedIndex = (int)UmbralBridge.Companion.PrivateAccess.RuleKind.Foreground;
+            Require(row.ReadRule() is null, "Reject missing pattern");
+            row.Pattern.Text = "vlc.exe";
+            row.Name.Text = "VLC";
+            var slots = rules.Slots.ToArray();
+            slots[0] = row.ReadRule()!;
+            rules = new(false, false, slots);
+            LanguageChoice.SelectedIndex = Array.IndexOf(languages, "en");
+            Hold.IsOn = true;
             CommitDraft();
+            var reloaded = new PreviewProfile(folder).Load();
+            Require(reloaded.Matches(Read()) && reloaded.Language == "en" && Heading.Text == "Preferences",
+                "Reload protected preferences and language");
+            var report = reloaded.Rules.Report(true, "vlc", "hidden", "hidden", false);
+            Require(report.Window == "" && report.Media == "" && report.Rules["rule_1"], "Privacy and local rule");
+            Require(reloaded.Rules.Report(false, "vlc", "", "", false).Rules.Count == 0, "Locked session");
+            try
+            {
+                profile.Save(reloaded with { Minutes = 241 });
+                throw new InvalidOperationException("Accepted invalid minutes");
+            }
+            catch (InvalidDataException) { }
+            Require(profile.Load().Matches(reloaded), "Invalid draft must not replace saved profile");
             Require(!Save.IsEnabled, "Save preview");
+            var reopened = new MainWindow(folder);
+            try
+            {
+                reopened.Activate();
+                await Task.Delay(500);
+                Require(!reopened.readFailed && !reopened.Hold.IsOn && reopened.saved.Matches(reloaded)
+                    && reopened.Read().Matches(reloaded) && !reopened.Save.IsEnabled, "Reopen with a clean draft");
+            }
+            finally { reopened.Close(); }
+            Music.IsOn = !Music.IsOn;
+            Require(HasPendingChanges(), "Protect pending edits");
         }
         catch (Exception error)
         {
             Environment.ExitCode = 1;
             Console.Error.WriteLine(error);
         }
-        finally { Close(); }
+        finally { allowClose = true; Close(); }
     }
 }

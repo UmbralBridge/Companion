@@ -1,5 +1,7 @@
 using System;
 using Microsoft.UI;
+using UmbralBridge.Companion.Localization;
+using UmbralBridge.Companion.PrivateAccess;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -12,14 +14,16 @@ public sealed partial class MainWindow : Window
 {
     private bool ready;
     private bool connected;
-    private bool sendWindow = true, sendMedia = true;
-    private record Settings(int Language, bool Startup, int Minutes, bool Music, bool Audio,
-        bool Hold, bool Betas, bool SendWindow, bool SendMedia);
-    private Settings? saved;
+    private readonly PreviewProfile profile;
+    private readonly string[] languages = [Strings.SystemLanguage, .. Strings.AvailableLanguages];
+    private PreviewSettings saved = PreviewSettings.Default;
+    private PrivateRules rules = PrivateRules.Default;
+    private bool readFailed;
 
-    public MainWindow()
+    internal MainWindow(string folder)
     {
         InitializeComponent();
+        profile = new PreviewProfile(folder);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragArea);
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
@@ -36,7 +40,10 @@ public sealed partial class MainWindow : Window
             Root.XamlRoot.Changed += (root, _) => SetMinimumSize(root.RasterizationScale);
         };
         Nav.SelectedItem = Nav.MenuItems[1];
-        saved = Read();
+        try { saved = profile.Load(); }
+        catch (Exception) { readFailed = true; }
+        ApplySettings(saved);
+        AppWindow.Closing += ConfirmClose;
         ready = true;
         Changed();
     }
@@ -69,6 +76,7 @@ public sealed partial class MainWindow : Window
         var item = (MenuFlyoutItem)sender;
         Root.RequestedTheme = Enum.Parse<ElementTheme>((string)item.Tag);
         ThemeLabel.Text = item.Text;
+        Changed();
     }
 
     private void Navigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -81,8 +89,87 @@ public sealed partial class MainWindow : Window
         Scroll.ChangeView(null, 0, null);
     }
 
-    private Settings Read() => new(LanguageChoice.SelectedIndex, Startup.IsOn, (int)Minutes.Value,
-        Music.IsOn, Audio.IsOn, Hold.IsOn, Betas.IsOn, sendWindow, sendMedia);
+    private PreviewSettings Read() => new(languages[LanguageChoice.SelectedIndex], Startup.IsOn,
+        (int)Minutes.Value, Music.IsOn, Audio.IsOn, Betas.IsOn, Root.RequestedTheme, rules);
+
+    private void ApplySettings(PreviewSettings settings)
+    {
+        Strings.Language = settings.Language;
+        LanguageChoice.ItemsSource = languages.Select(code => code == Strings.SystemLanguage ?
+            Strings.Get("General.SystemLanguage") : Strings.GetDisplayName(code)).ToArray();
+        LanguageChoice.SelectedIndex = Array.IndexOf(languages, settings.Language);
+        Startup.IsOn = settings.Startup;
+        Music.IsOn = settings.Music;
+        Audio.IsOn = settings.Audio;
+        Minutes.Value = settings.Minutes;
+        Betas.IsOn = settings.Betas;
+        rules = settings.Rules;
+        Root.RequestedTheme = settings.Theme;
+        Localize();
+    }
+
+    private static string PreviewText(string spanish, string english) =>
+        Strings.Language == "es" ? spanish : english;
+
+    private bool HasPendingChanges() => !readFailed &&
+        (!double.IsFinite(Minutes.Value) || Minutes.Value != saved.Minutes || !saved.Matches(Read()));
+
+    private bool allowClose;
+    private async void ConfirmClose(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (allowClose) return;
+        if (dialogOpen) { args.Cancel = true; return; }
+        if (!HasPendingChanges()) return;
+        args.Cancel = true;
+        dialogOpen = true;
+        try
+        {
+            var prompt = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme,
+                Title = PreviewText("¿Descartar los cambios?", "Discard changes?"),
+                Content = Strings.Get("Private.Unsaved"),
+                PrimaryButtonText = PreviewText("Descartar", "Discard"),
+                CloseButtonText = Strings.Get("Private.Cancel"),
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (await prompt.ShowAsync() == ContentDialogResult.Primary)
+            {
+                allowClose = true;
+                Close();
+            }
+        }
+        finally { dialogOpen = false; }
+    }
+
+    private void Localize()
+    {
+        string[] tabs = ["ConnectionTab", "PreferencesTab", "UpdatesTab"];
+        for (int i = 0; i < tabs.Length; i++)
+            ((NavigationViewItem)Nav.MenuItems[i]).Content = Strings.Get("Private." + tabs[i]);
+        Heading.Text = (string)((NavigationViewItem)Nav.SelectedItem).Content;
+        LanguageCaption.Text = Strings.Get("General.Language");
+        StartupCaption.Text = Strings.Get("General.AutoStart");
+        IdleCaption.Text = Strings.Get("Private.Idle").Split('(')[0].TrimEnd();
+        MusicCaption.Text = Strings.Get("Private.Music");
+        AudioCaption.Text = Strings.Get("Private.AudioFallback");
+        HoldCaption.Text = Strings.Get("Private.Hold");
+        RulesCaption.Text = Strings.Get("Private.Rules");
+        BetasCaption.Text = Strings.Get("Private.IncludeBetas");
+        Save.Content = Strings.Get("Private.SaveSettings");
+        ActivityTitle.Text = PreviewText("Actividad", "Activity");
+        ChannelTitle.Text = PreviewText("Canal de actualizaciones", "Update channel");
+        UpdateHint.Text = PreviewText("La vista previa no busca ni instala actualizaciones.", "This preview does not check for or install updates.");
+        PreviewLabel.Text = PreviewText("Vista previa", "Preview");
+        ServerField.Header = Strings.Get("Private.Server");
+        DemoNotice.Title = PreviewText("Sin conexión real", "Offline preview");
+        DemoNotice.Message = PreviewText("Los datos de esta demostración son ficticios.", "This demonstration uses sample data.");
+        UpdateSimulation();
+        SystemTheme.Text = PreviewText("Sistema", "System");
+        LightTheme.Text = PreviewText("Claro", "Light");
+        DarkTheme.Text = PreviewText("Oscuro", "Dark");
+        ThemeLabel.Text = Root.RequestedTheme switch { ElementTheme.Light => LightTheme.Text, ElementTheme.Dark => DarkTheme.Text, _ => SystemTheme.Text };
+    }
 
     private void Changed(object? sender = null, object? args = null)
     {
@@ -91,9 +178,10 @@ public sealed partial class MainWindow : Window
             && Minutes.Value >= Minutes.Minimum && Minutes.Value <= Minutes.Maximum;
         Minus.IsEnabled = valid && Minutes.Value > Minutes.Minimum;
         Plus.IsEnabled = valid && Minutes.Value < Minutes.Maximum;
-        Save.IsEnabled = valid && saved != Read();
-        Status.Text = !valid ? "Escribe entre 1 y 240 minutos enteros." :
-            Save.IsEnabled ? "Cambios pendientes en la vista previa." : "Los cambios solo duran hasta cerrar esta ventana.";
+        Save.IsEnabled = !readFailed && valid && !saved.Matches(Read());
+        if (readFailed) { Status.Text = Strings.Get("Private.StorageError"); return; }
+        Status.Text = !valid ? PreviewText("Escribe entre 1 y 240 minutos enteros.", "Enter a whole number from 1 to 240.") :
+            Save.IsEnabled ? Strings.Get("Private.Unsaved") : PreviewText("Perfil de prueba local. Sin efecto en Companion instalado.", "Local preview. The installed Companion is unaffected.");
     }
 
     // The WinUI NumberBox template hosts the editable text in InputBox.
@@ -116,32 +204,28 @@ public sealed partial class MainWindow : Window
 
     private void CommitDraft()
     {
-        saved = Read();
+        if (!Save.IsEnabled) return;
+        var draft = Read();
+        try { profile.Save(draft); }
+        catch (Exception) { Status.Text = Strings.Get("Private.StorageError"); return; }
+        saved = draft;
+        ready = false;
+        ApplySettings(saved);
+        ready = true;
         Changed();
-        Status.Text = "Preferencias guardadas en memoria hasta cerrar la ventana.";
+        Status.Text = Strings.Get("Private.SettingsSaved");
     }
 
     private void ToggleConnection(object sender, RoutedEventArgs args)
     {
         connected = !connected;
-        Simulate.Content = connected ? "Finalizar simulación" : "Simular conexión";
-        ConnectionState.Text = connected ? "Conexión simulada." : "Simulación finalizada.";
+        UpdateSimulation();
     }
 
-    private async void OpenPrivacy(object sender, RoutedEventArgs args)
+    private void UpdateSimulation()
     {
-        var window = new ToggleSwitch { Header = "Enviar títulos de ventanas activas", IsOn = sendWindow };
-        var media = new ToggleSwitch { Header = "Enviar títulos multimedia", IsOn = sendMedia };
-        var panel = new StackPanel { Spacing = 12 };
-        panel.Children.Add(window);
-        panel.Children.Add(media);
-        panel.Children.Add(new TextBlock { Text = "Simulación local. Las reglas de tu instalación permanecen intactas.",
-            TextWrapping = TextWrapping.Wrap });
-        var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme,
-            Title = "Privacidad y reglas locales", Content = panel, PrimaryButtonText = "Aplicar", CloseButtonText = "Cancelar" };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-        sendWindow = window.IsOn;
-        sendMedia = media.IsOn;
-        Changed();
+        Simulate.Content = connected ? PreviewText("Finalizar simulación", "Stop simulation") : PreviewText("Simular conexión", "Simulate connection");
+        ConnectionState.Text = connected ? PreviewText("Conexión simulada.", "Simulated connection.") : PreviewText("Simulación detenida.", "Simulation stopped.");
     }
+
 }

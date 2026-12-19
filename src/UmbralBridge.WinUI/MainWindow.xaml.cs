@@ -96,6 +96,18 @@ public sealed partial class MainWindow : Window
             Save.IsEnabled ? "Cambios pendientes en la vista previa." : "Los cambios solo duran hasta cerrar esta ventana.";
     }
 
+    // The WinUI NumberBox template hosts the editable text in InputBox.
+    private TextBox? MinuteEditor =>
+        (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(Minutes, 0) as FrameworkElement)?
+            .FindName("InputBox") as TextBox;
+
+    private void CenterMinutes(object sender, RoutedEventArgs args)
+    {
+        if (MinuteEditor is not { } editor) return;
+        editor.MinWidth = 0;
+        editor.TextAlignment = TextAlignment.Center;
+    }
+
     private void MinutesChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => Changed();
     private void Decrease(object sender, RoutedEventArgs args) => Minutes.Value--;
     private void Increase(object sender, RoutedEventArgs args) => Minutes.Value++;

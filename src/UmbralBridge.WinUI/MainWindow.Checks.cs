@@ -58,6 +58,12 @@ public sealed partial class MainWindow
                 encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
                     (uint)image.PixelWidth, (uint)image.PixelHeight, dpi, dpi, pixels.ToArray());
                 await encoder.FlushAsync();
+                double bottom = Save.TransformToVisual(Root).TransformPoint(new Windows.Foundation.Point()).Y + Save.ActualHeight;
+                Require(Math.Abs(Root.ActualHeight - bottom - 21) <= 1, "Footer margin");
+                Require(Math.Abs(Left(Save) + Save.ActualWidth - Left(Appearance) - Appearance.ActualWidth) <= 1,
+                    "Header and footer right edges");
+                Require(MinuteEditor is { TextAlignment: TextAlignment.Center } editor &&
+                    editor.ActualWidth == Minutes.ActualWidth && Minutes.ActualWidth == 48, "Minute field");
                 Require(Math.Abs(Left(Heading) - Left(Scroll) - 26) < 3, "Unexpected content offset");
                 foreach (var control in new FrameworkElement[] { Appearance, LanguageChoice, Plus, Hold, Save })
                     Require(Left(control) >= Left(Scroll) && Left(control) + control.ActualWidth <= Root.ActualWidth,
@@ -67,6 +73,7 @@ public sealed partial class MainWindow
             {
                 Root.RequestedTheme = theme;
                 ThemeLabel.Text = theme == ElementTheme.Dark ? "Oscuro" : "Claro";
+                Minutes.Value = theme == ElementTheme.Dark ? 240 : 5;
                 await Snapshot(theme.ToString());
                 Require(Root.ActualTheme == theme && Audio.IsOn, "Theme preserves draft");
             }

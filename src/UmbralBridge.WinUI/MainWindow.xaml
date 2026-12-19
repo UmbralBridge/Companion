@@ -57,9 +57,10 @@
           <NavigationViewItem Content="Preferencias" Tag="Preferencias"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon></NavigationViewItem>
           <NavigationViewItem Content="Actualizaciones" Tag="Actualizaciones"><NavigationViewItem.Icon><FontIcon Glyph="&#xE895;"/></NavigationViewItem.Icon></NavigationViewItem>
       </NavigationView.MenuItems>
-      <ScrollViewer x:Name="Scroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
-                    HorizontalContentAlignment="Stretch" Background="{ThemeResource CanvasBrush}">
-        <StackPanel Padding="26,18,26,24" Spacing="12">
+      <Grid RowDefinitions="*,Auto" Background="{ThemeResource CanvasBrush}">
+        <ScrollViewer x:Name="Scroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                    HorizontalContentAlignment="Stretch">
+        <StackPanel Padding="26,18,26,8" Spacing="12">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock x:Name="Heading" Text="Preferencias" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
             <Button Grid.Column="1" x:Name="Appearance" AutomationProperties.Name="Tema de la vista previa">
@@ -105,7 +106,7 @@
             <TextBlock Style="{StaticResource Caption}" Text="Tiempo de inactividad"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
               <RepeatButton Content="−" AutomationProperties.Name="Restar un minuto" Click="Decrease" x:Name="Minus"/>
-              <NumberBox x:Name="Minutes" Minimum="1" Maximum="240" Value="5" Width="70" SmallChange="1"
+              <NumberBox x:Name="Minutes" Minimum="1" Maximum="240" Value="5" Width="48" MinWidth="0" Loaded="CenterMinutes" Padding="4,6,4,5" SmallChange="1"
                          AutomationProperties.Name="Minutos de inactividad" ValueChanged="MinutesChanged"/>
               <TextBlock Text="min" VerticalAlignment="Center" Margin="0,0,5,0"/>
               <RepeatButton Content="+" AutomationProperties.Name="Sumar un minuto" Click="Increase" x:Name="Plus"/>
@@ -155,14 +156,15 @@
         </StackPanel>
             <TextBlock Text="La vista previa no busca ni instala actualizaciones." TextWrapping="Wrap"/>
           </StackPanel>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,8,0,0">
+        </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="26,12,26,21">
             <TextBlock x:Name="Status" Text="Los cambios solo duran hasta cerrar esta ventana." Style="{StaticResource Caption}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
             <Button x:Name="Save" Grid.Column="1" Content="Guardar configuración" IsEnabled="False" Click="SavePreview"
                     Style="{StaticResource AccentButtonStyle}" Padding="18,9"/>
-          </Grid>
-        </StackPanel>
-      </ScrollViewer>
+        </Grid>
+      </Grid>
     </NavigationView>
   </Grid>
 </Window>

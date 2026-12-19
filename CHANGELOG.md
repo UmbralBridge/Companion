@@ -1,5 +1,9 @@
 # UmbralBridge Companion
 
+## 1.0.0-beta.3
+
+Open **UmbralBridge WinUI 3** from Start or run `WinUI/UmbralBridge.WinUI.exe` in the ZIP. Use a new pairing code and review privacy settings first. WinUI has separate credentials and disconnects on close. The existing tray client remains available for automatic startup and updates. Disconnect it before testing to avoid duplicate sessions.
+
 ## 1.0.0-beta.2
 
 - New light and dark Companion settings, pairing and privacy screens.

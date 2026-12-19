@@ -1,5 +1,5 @@
 ﻿#ifndef MyAppVersion
-#define MyAppVersion "1.0.0-beta.2"
+#define MyAppVersion "1.0.0-beta.3"
 #endif
 
 ; The file version resource takes numbers only: a pre-release ("10.9.0-beta.1") keeps its
@@ -145,6 +145,7 @@ Source: "..\artifacts\UmbralBridge\win-x64\*"; DestDir: "{app}"; Flags: ignoreve
 Name: "{commonappdata}\UmbralBridge"
 
 [Icons]
+Name: "{autoprograms}\UmbralBridge WinUI 3"; Filename: "{app}\WinUI\UmbralBridge.WinUI.exe"; WorkingDir: "{app}\WinUI"
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 

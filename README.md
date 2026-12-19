@@ -5,7 +5,9 @@
 
 # UmbralBridge Companion
 
-Windows power status and private desktop sessions for Home Assistant. Preview 1.0.0-beta.2.
+Windows power status and private desktop sessions for Home Assistant. Preview 1.0.0-beta.3.
+
+Open **UmbralBridge WinUI 3** from Start or run `WinUI/UmbralBridge.WinUI.exe` in the ZIP. Use a new pairing code and review privacy settings first. WinUI has separate credentials and disconnects on close. The existing tray client remains available for automatic startup and updates. Disconnect it before testing to avoid duplicate sessions.
 
 Install the matching Home Assistant integration first. On a fresh interactive Windows installation, the optional power service is selected by default. Under Administration in the dashboard card, generate a physical PC code when the installer opens the pairing wizard. If you cancel, run Setup again and select the power service under Physical PC. Updates leave existing pairings in place unless you choose to replace them. Pair each personal session separately in the app if desired.
 

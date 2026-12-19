@@ -1,0 +1,167 @@
+<Window x:Class="UmbralBridge.WinUI.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="UmbralBridge · Vista previa">
+  <Grid x:Name="Root" RowDefinitions="Auto,*" Background="{ThemeResource RailBrush}">
+    <Grid.Resources>
+      <ResourceDictionary>
+        <ResourceDictionary.ThemeDictionaries>
+          <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#F1A66E"/>
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#DC8B50"/>
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#F1A66E"/>
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#F1A66E"/>
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#DC8B50"/>
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#F1A66E"/>
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#F1A66E"/>
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#DC8B50"/>
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#F1A66E"/>
+            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#F1A66E"/>
+            <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#F1A66E"/>
+            <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#543321"/>
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#F1A66E"/>
+          </ResourceDictionary>
+          <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="AccentButtonBackground" Color="#823819"/>
+            <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#9A4D2A"/>
+            <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#823819"/>
+            <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#823819"/>
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#9A4D2A"/>
+            <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#823819"/>
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#823819"/>
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#9A4D2A"/>
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#823819"/>
+            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#823819"/>
+            <SolidColorBrush x:Key="NavigationViewItemForegroundSelected" Color="#823819"/>
+            <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#F9E2D1"/>
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#823819"/>
+          </ResourceDictionary>
+          <ResourceDictionary x:Key="HighContrast"/>
+        </ResourceDictionary.ThemeDictionaries>
+      </ResourceDictionary>
+    </Grid.Resources>
+    <Grid x:Name="DragArea" Height="56" Padding="18,0,150,0">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+        <Image x:Name="Logo" Width="30" Height="30"/>
+        <TextBlock FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center">
+          <Run Text="Umbral" Foreground="{ThemeResource BrandBrush}"/><Run Text="Bridge" Foreground="{ThemeResource EndBrush}"/>
+        </TextBlock>
+        <TextBlock Text="Vista previa" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      </StackPanel>
+    </Grid>
+    <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" ExpandedModeThresholdWidth="760"
+        CompactModeThresholdWidth="560" OpenPaneLength="215" IsSettingsVisible="False"
+        IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="True" SelectionChanged="Navigate">
+      <NavigationView.MenuItems>
+          <NavigationViewItem Content="Conexión" Tag="Conexión"><NavigationViewItem.Icon><FontIcon Glyph="&#xE71B;"/></NavigationViewItem.Icon></NavigationViewItem>
+          <NavigationViewItem Content="Preferencias" Tag="Preferencias"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon></NavigationViewItem>
+          <NavigationViewItem Content="Actualizaciones" Tag="Actualizaciones"><NavigationViewItem.Icon><FontIcon Glyph="&#xE895;"/></NavigationViewItem.Icon></NavigationViewItem>
+      </NavigationView.MenuItems>
+      <ScrollViewer x:Name="Scroll" Background="{ThemeResource CanvasBrush}">
+        <StackPanel Padding="26,18,26,24" MaxWidth="890" Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="Heading" Text="Preferencias" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
+            <Button Grid.Column="1" x:Name="Appearance" AutomationProperties.Name="Tema de la vista previa">
+              <Button.Flyout>
+                <MenuFlyout>
+                  <MenuFlyoutItem Text="Sistema" Tag="Default" Click="SetTheme"/>
+                  <MenuFlyoutItem Text="Claro" Tag="Light" Click="SetTheme"/>
+                  <MenuFlyoutItem Text="Oscuro" Tag="Dark" Click="SetTheme"/>
+                </MenuFlyout>
+              </Button.Flyout>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon Glyph="&#xE793;" FontSize="16"/>
+                <TextBlock x:Name="ThemeLabel" Text="Sistema"/>
+              </StackPanel>
+            </Button>
+          </Grid>
+          <StackPanel x:Name="Preferences" Spacing="10">
+            <TextBlock Text="General" Style="{StaticResource GroupTitle}"/>
+        <StackPanel Style="{StaticResource PanelStyle}">
+          <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
+            <TextBlock Style="{StaticResource Caption}" Text="Idioma de la interfaz"/>
+            <ComboBox Grid.Column="1" AutomationProperties.Name="Idioma de la interfaz" SelectedIndex="0" SelectionChanged="Changed" x:Name="LanguageChoice">
+              <x:String>Idioma de Windows</x:String>
+              <x:String>Español</x:String>
+              <x:String>English</x:String>
+              <x:String>Deutsch</x:String>
+              <x:String>Italiano</x:String>
+              <x:String>Magyar</x:String>
+              <x:String>Русский</x:String>
+              <x:String>简体中文</x:String>
+            </ComboBox>
+          </Grid>
+          <Rectangle Height="1" Fill="{ThemeResource LineBrush}"/>
+          <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
+            <TextBlock Style="{StaticResource Caption}" Text="Iniciar al abrir sesión"/>
+            <ToggleSwitch Grid.Column="1" x:Name="Startup" OnContent="" OffContent="" MinWidth="0" IsOn="True"
+                          AutomationProperties.Name="Iniciar al abrir sesión" Toggled="Changed"/>
+          </Grid>
+        </StackPanel>
+            <TextBlock Text="Actividad" Style="{StaticResource GroupTitle}"/>
+        <StackPanel Style="{StaticResource PanelStyle}">
+          <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
+            <TextBlock Style="{StaticResource Caption}" Text="Tiempo de inactividad"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
+              <RepeatButton Content="−" AutomationProperties.Name="Restar un minuto" Click="Decrease" x:Name="Minus"/>
+              <NumberBox x:Name="Minutes" Minimum="1" Maximum="240" Value="5" Width="70" SmallChange="1"
+                         AutomationProperties.Name="Minutos de inactividad" ValueChanged="MinutesChanged"/>
+              <TextBlock Text="min" VerticalAlignment="Center" Margin="0,0,5,0"/>
+              <RepeatButton Content="+" AutomationProperties.Name="Sumar un minuto" Click="Increase" x:Name="Plus"/>
+            </StackPanel>
+          </Grid>
+          <Rectangle Height="1" Fill="{ThemeResource LineBrush}"/>
+          <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
+            <TextBlock Style="{StaticResource Caption}" Text="Contar la música como actividad"/>
+            <ToggleSwitch Grid.Column="1" x:Name="Music" OnContent="" OffContent="" MinWidth="0" IsOn="True"
+                          AutomationProperties.Name="Contar la música como actividad" Toggled="Changed"/>
+          </Grid>
+          <Rectangle Height="1" Fill="{ThemeResource LineBrush}"/>
+          <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
+            <TextBlock Style="{StaticResource Caption}" Text="Detectar audio sostenido (experimental)"/>
+            <ToggleSwitch Grid.Column="1" x:Name="Audio" OnContent="" OffContent="" MinWidth="0" IsOn="False"
+                          AutomationProperties.Name="Detectar audio sostenido (experimental)" Toggled="Changed"/>
+          </Grid>
+          <Rectangle Height="1" Fill="{ThemeResource LineBrush}"/>
+          <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
+            <TextBlock Style="{StaticResource Caption}" Text="Mantener el PC activo hasta cerrar la app"/>
+            <ToggleSwitch Grid.Column="1" x:Name="Hold" OnContent="" OffContent="" MinWidth="0" IsOn="False"
+                          AutomationProperties.Name="Mantener el PC activo hasta cerrar la app" Toggled="Changed"/>
+          </Grid>
+        </StackPanel>
+            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" CornerRadius="9" Click="OpenPrivacy">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <FontIcon Glyph="&#xEA18;" Foreground="{ThemeResource BrandBrush}"/>
+                <TextBlock Grid.Column="1" Text="Privacidad y reglas locales" TextWrapping="Wrap"/>
+                <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="13"/>
+              </Grid>
+            </Button>
+          </StackPanel>
+          <StackPanel x:Name="Connection" Visibility="Collapsed" Spacing="12">
+            <InfoBar IsOpen="True" IsClosable="False" Title="Sin conexión real" Message="Los datos de esta demostración son ficticios."/>
+            <TextBox Header="Dirección de Home Assistant" Text="https://homeassistant.local:8123" IsReadOnly="True"/>
+            <TextBlock x:Name="ConnectionState" Text="Simulación detenida."/>
+            <Button x:Name="Simulate" Content="Simular conexión" Click="ToggleConnection"/>
+          </StackPanel>
+          <StackPanel x:Name="Updates" Visibility="Collapsed" Spacing="12">
+            <TextBlock Text="Canal de actualizaciones" Style="{StaticResource GroupTitle}"/>
+        <StackPanel Style="{StaticResource PanelStyle}">
+          <Grid Style="{StaticResource Setting}" ColumnDefinitions="*,Auto">
+            <TextBlock Style="{StaticResource Caption}" Text="Incluir versiones preliminares"/>
+            <ToggleSwitch Grid.Column="1" x:Name="Betas" OnContent="" OffContent="" MinWidth="0" IsOn="True"
+                          AutomationProperties.Name="Incluir versiones preliminares" Toggled="Changed"/>
+          </Grid>
+        </StackPanel>
+            <TextBlock Text="La vista previa no busca ni instala actualizaciones." TextWrapping="Wrap"/>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,8,0,0">
+            <TextBlock x:Name="Status" Text="Los cambios solo duran hasta cerrar esta ventana." Style="{StaticResource Caption}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
+            <Button x:Name="Save" Grid.Column="1" Content="Guardar configuración" IsEnabled="False" Click="SavePreview"
+                    Style="{StaticResource AccentButtonStyle}" Padding="18,9"/>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+    </NavigationView>
+  </Grid>
+</Window>

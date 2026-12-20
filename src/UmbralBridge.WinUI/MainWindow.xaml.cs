@@ -121,7 +121,8 @@ public sealed partial class MainWindow : Window
     {
         if (allowClose || checking) return;
         args.Cancel = true;
-        if (!dialogOpen) AppWindow.Hide();
+        if (!dialogOpen && tray?.Visible == true) AppWindow.Hide();
+        else if (!dialogOpen) DispatcherQueue.TryEnqueue(RequestExit);
     }
 
     private async void RequestExit()

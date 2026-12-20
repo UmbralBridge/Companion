@@ -4,7 +4,7 @@ using Microsoft.Win32;
 using UmbralBridge.Companion.Localization;
 using UmbralBridge.Companion.PrivateAccess;
 using UmbralBridge.Companion.Runtime;
-using Forms = System.Windows.Forms;
+
 
 namespace UmbralBridge.WinUI;
 
@@ -12,8 +12,7 @@ public sealed partial class MainWindow
 {
     private readonly bool checking;
     private readonly string dataRoot;
-    private Forms.NotifyIcon? tray;
-    private System.Drawing.Icon? icon;
+    private NativeTray? tray;
     private bool canResume;
     private bool startupAvailable;
     private int activeProfile;
@@ -96,25 +95,9 @@ public sealed partial class MainWindow
 
     internal void StartDesktop(bool login, bool open)
     {
-        using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("Tray.ico")!;
-        icon = new System.Drawing.Icon(stream, 32, 32);
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add(Strings.Get("Tray.Open"), null, (_, _) => ShowWindow());
-        menu.Items.Add(Strings.Get("Tray.Exit"), null, (_, _) =>
-        {
-            ShowWindow();
-            RequestExit();
-        });
-        tray = new Forms.NotifyIcon { Icon = icon, Text = "UmbralBridge", ContextMenuStrip = menu, Visible = true };
-        tray.DoubleClick += (_, _) => ShowWindow();
-        Closed += (_, _) =>
-        {
-            tray.Visible = false;
-            tray.Dispose();
-            menu.Dispose();
-            icon.Dispose();
-        };
-        if (!login || open || readFailed || credentialError) Activate();
+        tray = new NativeTray(this, Root, ShowWindow, () => { ShowWindow(); RequestExit(); });
+        Closed += (_, _) => tray.Dispose();
+        if (!tray.Visible || !login || open || readFailed || credentialError) Activate();
         else AppWindow.Hide();
         if (canResume && paired && !readFailed && !credentialError) _ = StartSessionAsync();
     }

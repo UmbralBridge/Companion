@@ -131,6 +131,11 @@ public sealed partial class MainWindow
                 ThemeLabel.Text = theme == ElementTheme.Dark ? "Oscuro" : "Claro";
                 Minutes.Value = theme == ElementTheme.Dark ? 240 : 5;
                 await Snapshot(theme.ToString());
+                tray!.Show(new Windows.Graphics.PointInt32(500, 500));
+                await Task.Delay(180);
+                Require(tray.Visible && tray.MenuVisible && tray.Theme == theme, "Native tray theme");
+                tray.Hide();
+                Activate();
                 Require(Root.ActualTheme == theme && Audio.IsOn, "Theme preserves draft");
             }
             Root.RequestedTheme = ElementTheme.Dark;

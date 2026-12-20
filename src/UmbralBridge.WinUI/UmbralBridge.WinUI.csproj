@@ -21,7 +21,7 @@
   <ItemGroup>
     <Compile Include="../UmbralBridge/Runtime/AppIdentity.cs;../UmbralBridge/Runtime/AppUpdateService.cs;../UmbralBridge/Runtime/UpdateProxy.cs;../UmbralBridge/Runtime/StartupManager.cs;../UmbralBridge/Security/InstallerIdentity.cs;../UmbralBridge/Security/ForkRelease.cs;../UmbralBridge/PrivateAccess/PrivateUpdate.cs" Link="Shared/%(Filename).cs" />
     <EmbeddedResource Include="../UmbralBridge/Security/ForkPublicKey.txt" LogicalName="ForkPublicKey" />
-    <EmbeddedResource Include="../UmbralBridge/Assets/umbralbridge.ico" LogicalName="Tray.ico" />
+    <Content Include="../UmbralBridge/Assets/umbralbridge*.ico" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="'$(Configuration)' == 'Debug'" />
     <Compile Include="../UmbralBridge/PrivateAccess/PrivateRules.cs;../UmbralBridge/PrivateAccess/PrivateClient.cs;../UmbralBridge/PrivateAccess/PrivateProfile.cs;../UmbralBridge/PrivateAccess/PcActivity.cs;../UmbralBridge/PrivateAccess/Media*.cs;../UmbralBridge/PrivateAccess/Audio*.cs;../UmbralBridge/PrivateAccess/Video*.cs" Link="Shared/%(Filename).cs" />

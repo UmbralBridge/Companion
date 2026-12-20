@@ -24,9 +24,12 @@ public class SendspinTests : IDisposable
         public WaveFormat WaveFormat => WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
         public int Read(Span<float> buffer)
         {
-            buffer[0] = 0.25f;
-            buffer[1] = -0.5f;
-            return 2;
+            for (int i = 0; i + 1 < buffer.Length; i += 2)
+            {
+                buffer[i] = 0.25f;
+                buffer[i + 1] = -0.5f;
+            }
+            return buffer.Length / 2 * 2;
         }
     }
 
@@ -39,6 +42,49 @@ public class SendspinTests : IDisposable
         var frame = new float[6];
         Assert.Equal(24, output.Read(System.Runtime.InteropServices.MemoryMarshal.AsBytes(frame.AsSpan())));
         Assert.Equal(new float[] { 0.25f, -0.5f, 0, 0, 0, 0 }, frame);
+    }
+
+    [Theory]
+    [InlineData(1, 44100)]
+    [InlineData(1, 48000)]
+    [InlineData(2, 44100)]
+    [InlineData(2, 48000)]
+    [InlineData(2, 96000)]
+    [InlineData(6, 48000)]
+    public void Shared_mode_leaves_pcm_conversion_to_windows(int channels, int rate)
+    {
+        var source = new StereoFrame();
+        var output = SendspinWasapiOutput.ForDevice(source, new WaveFormat(rate, 16, channels));
+        Assert.Equal(source.WaveFormat, output.WaveFormat);
+        var frame = new float[2];
+        Assert.Equal(8, output.Read(System.Runtime.InteropServices.MemoryMarshal.AsBytes(frame.AsSpan())));
+        Assert.Equal(new float[] { 0.25f, -0.5f }, frame);
+    }
+
+    [Theory]
+    [InlineData(6, 44100)]
+    [InlineData(6, 192000)]
+    [InlineData(8, 48000)]
+    [InlineData(8, 96000)]
+    [InlineData(8, 192000)]
+    public void Shared_surround_resamples_repeated_buffers_without_swapping_channels(int channels, int rate)
+    {
+        var mix = new WaveFormatExtensible(rate, 32, channels);
+        var output = SendspinWasapiOutput.ForDevice(new StereoFrame(), mix);
+        Assert.Same(mix, output.WaveFormat);
+        var block = new float[channels * 256];
+        for (int i = 0; i < 3; i++)
+        {
+            Array.Fill(block, float.NaN);
+            Assert.Equal(block.Length * sizeof(float), output.Read(System.Runtime.InteropServices.MemoryMarshal.AsBytes(block.AsSpan())));
+            if (i == 0) continue; // Allow the resampling filter to settle.
+            for (int offset = 0; offset < block.Length; offset += channels)
+            {
+                Assert.InRange(block[offset], 0.24f, 0.26f);
+                Assert.InRange(block[offset + 1], -0.51f, -0.49f);
+                for (int channel = 2; channel < channels; channel++) Assert.Equal(0f, block[offset + channel]);
+            }
+        }
     }
 
     private readonly string _folder = Directory.CreateTempSubdirectory("hass-agent-sendspin-").FullName;

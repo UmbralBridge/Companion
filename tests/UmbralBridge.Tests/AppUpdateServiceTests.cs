@@ -57,6 +57,7 @@ public class InstallerIdentityTests
     private const string Setup = "UmbralBridge Setup";
 
     [Theory]
+    [InlineData("1.0.0-rc.1", "v1.0.0-rc.1")]
     [InlineData("10.13.0", "v10.13.0")]
     [InlineData("10.13.0-beta.1", "v10.13.0-beta.1")]
     [InlineData("10.13.0-beta.1", "10.13.0-beta.1")]
@@ -68,6 +69,8 @@ public class InstallerIdentityTests
     }
 
     [Theory]
+    [InlineData("1.0.0-beta.5", "v1.0.0-rc.1")]
+    [InlineData("1.0.0-rc.1", "v1.0.0")]
     [InlineData("10.9.0", "v10.13.0")]              // an old installer put under a new tag
     [InlineData("10.13.0-beta.1", "v10.13.0")]      // a beta under the stable release's tag
     [InlineData("10.14.0", "v10.13.0")]

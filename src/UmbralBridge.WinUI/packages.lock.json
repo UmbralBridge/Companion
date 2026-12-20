@@ -2,6 +2,12 @@
   "version": 1,
   "dependencies": {
     "net10.0-windows10.0.26100": {
+      "Microsoft.Win32.SystemEvents": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "42Q0BGcml/MkSJDXWQAU2uUmnk+60HqjhTEq/arL5luwNP1m8pHowCR4Nzr+LIFYtnvD10yUIJOfmiM27LVXMA=="
+      },
       "Microsoft.Windows.SDK.BuildTools": {
         "type": "Direct",
         "requested": "[10.0.26100.9457, )",
@@ -38,11 +44,35 @@
           "NAudio.WinMM": "3.3.0"
         }
       },
+      "System.Diagnostics.EventLog": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "GXiV+e8OfUV0IKyZc103jnnL4UR3t8c1iTopRLO5/vrtI7SvtsdLhLwz94GU7fDT1Z+t9slpfqmj8PDunjUTeA=="
+      },
+      "System.Diagnostics.PerformanceCounter": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "BU826BzbLTEjkJfLu6ZJtjKaS0Q7uQFjezPPBt3zpn0fa3WhbDITukCTYSe20IDOvQ917yjMQKJGnVygeoMpOQ==",
+        "dependencies": {
+          "System.Configuration.ConfigurationManager": "10.0.16"
+        }
+      },
+      "System.Security.Cryptography.ProtectedData": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "OQ//5KAkMYVd4qboo5sUKfYZW+BDprAgx7wzLNBkNXB1+hmh8u0GIglDwakZ2rEDUHpczbIipqlIfNscAPV2tw=="
+      },
       "System.ServiceProcess.ServiceController": {
         "type": "Direct",
         "requested": "[10.0.16, )",
         "resolved": "10.0.16",
-        "contentHash": "EWa8OLhEQfLMfAfPlGvZZeahZCmNB4FMbXf75gpsZO1QX9w3V2v0sNujKkFB4Kh20qmhGCU0OeY4Vt4BqeMcMA=="
+        "contentHash": "EWa8OLhEQfLMfAfPlGvZZeahZCmNB4FMbXf75gpsZO1QX9w3V2v0sNujKkFB4Kh20qmhGCU0OeY4Vt4BqeMcMA==",
+        "dependencies": {
+          "System.Diagnostics.EventLog": "10.0.16"
+        }
       },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",
@@ -185,6 +215,15 @@
           "NAudio.Midi": "3.3.0"
         }
       },
+      "System.Configuration.ConfigurationManager": {
+        "type": "Transitive",
+        "resolved": "10.0.16",
+        "contentHash": "67tfauY56OpHOgERYLx+TSR3b8pfFgaGq2dmJ4pBMzEeTMzF/y4lb1z7ifi+zp8X376oZW4zdusK6CyvecjheA==",
+        "dependencies": {
+          "System.Diagnostics.EventLog": "10.0.16",
+          "System.Security.Cryptography.ProtectedData": "10.0.16"
+        }
+      },
       "System.Numerics.Tensors": {
         "type": "Transitive",
         "resolved": "9.0.0",
@@ -192,11 +231,35 @@
       }
     },
     "net10.0-windows10.0.26100/win-x64": {
+      "Microsoft.Win32.SystemEvents": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "42Q0BGcml/MkSJDXWQAU2uUmnk+60HqjhTEq/arL5luwNP1m8pHowCR4Nzr+LIFYtnvD10yUIJOfmiM27LVXMA=="
+      },
+      "System.Diagnostics.EventLog": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "GXiV+e8OfUV0IKyZc103jnnL4UR3t8c1iTopRLO5/vrtI7SvtsdLhLwz94GU7fDT1Z+t9slpfqmj8PDunjUTeA=="
+      },
+      "System.Diagnostics.PerformanceCounter": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "BU826BzbLTEjkJfLu6ZJtjKaS0Q7uQFjezPPBt3zpn0fa3WhbDITukCTYSe20IDOvQ917yjMQKJGnVygeoMpOQ==",
+        "dependencies": {
+          "System.Configuration.ConfigurationManager": "10.0.16"
+        }
+      },
       "System.ServiceProcess.ServiceController": {
         "type": "Direct",
         "requested": "[10.0.16, )",
         "resolved": "10.0.16",
-        "contentHash": "EWa8OLhEQfLMfAfPlGvZZeahZCmNB4FMbXf75gpsZO1QX9w3V2v0sNujKkFB4Kh20qmhGCU0OeY4Vt4BqeMcMA=="
+        "contentHash": "EWa8OLhEQfLMfAfPlGvZZeahZCmNB4FMbXf75gpsZO1QX9w3V2v0sNujKkFB4Kh20qmhGCU0OeY4Vt4BqeMcMA==",
+        "dependencies": {
+          "System.Diagnostics.EventLog": "10.0.16"
+        }
       },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",

@@ -27,6 +27,20 @@ namespace UmbralBridge.WinUI
     public sealed partial class MainWindow
     {
         private Action<PrivateClient>? configureTestClient;
+#if UMBRAL_ADAPTERS
+        private sealed class LoopbackVlc(int pid) : IVlcTransport
+        {
+            public int Pid => pid;
+            private string state = "playing";
+            public Task<VlcTrack?> ReadAsync(VlcOperation op, Func<bool> allowed, CancellationToken stop)
+            {
+                stop.ThrowIfCancellationRequested();
+                if (!allowed()) return Task.FromResult<VlcTrack?>(null);
+                if (op != VlcOperation.Observe) state = op == VlcOperation.Play ? "playing" : "paused";
+                return Task.FromResult<VlcTrack?>(new VlcTrack(1, state, "video", "private title"));
+            }
+        }
+#endif
 
         // Only called by --check-ui on an isolated profile. Never installs a trust anchor.
         private async Task CheckLoopbackAsync()
@@ -47,6 +61,12 @@ namespace UmbralBridge.WinUI
             string code = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             string token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
             int count = 0;
+#if UMBRAL_ADAPTERS
+            var mediaCheck = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            string alias = Guid.NewGuid().ToString("N");
+            bindings.Set(8081, new LoopbackVlc(10000001), true, alias + "A");
+            bindings.Set(8082, new LoopbackVlc(10000002), false, alias + "B");
+#endif
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(22));
             app.Run(async context =>
             {
@@ -65,10 +85,34 @@ namespace UmbralBridge.WinUI
                 int attempt = Interlocked.Increment(ref count);
                 if (attempt != 2 ? hello.GetProperty("code").GetString() != code :
                     hello.GetProperty("credential").GetString() != token) return;
-                await Send(new { type = "device_ok", device = new string('a', 32), credential = token });
+                await Send(new { type = "device_ok", supports_sessions = true, supports_groups = true, supports_playback = true, supports_media_status = true, device = new string('a', 32), credential = token });
                 var report = await Receive();
                 if (report.GetProperty("op").GetString() != "report" ||
                     report.GetProperty("window").GetString() != "" || report.GetProperty("media").GetString() != "") return;
+#if UMBRAL_ADAPTERS
+                if (attempt == 1)
+                {
+                    try
+                    {
+                        JsonElement PlayerOf(string suffix) => report.GetProperty("media_sessions").EnumerateArray()
+                            .Single(s => s.GetProperty("player").GetString() == "VLC · " + alias + suffix);
+                        var a = PlayerOf("A");
+                        var b = PlayerOf("B");
+                        if (a.GetProperty("title").GetString() != "" || !a.GetProperty("toggle").GetBoolean() ||
+                            b.GetProperty("toggle").GetBoolean()) throw new InvalidOperationException("Media permissions");
+                        foreach (var expected in new[] { "playing", "paused" })
+                        {
+                            await Send(new { type = "result", success = true, id = report.GetProperty("id").GetInt32(),
+                                result = new { action = "play_pause", session_ids = new[] { a.GetProperty("id").GetString() }, expected_state = expected } });
+                            report = await Receive();
+                            if (PlayerOf("A").GetProperty("state").GetString() == expected ||
+                                PlayerOf("B").GetProperty("state").GetString() != "playing") throw new InvalidOperationException("Group target");
+                        }
+                        mediaCheck.TrySetResult();
+                    }
+                    catch (Exception ex) { mediaCheck.TrySetException(ex); return; }
+                }
+#endif
                 await Send(new { type = "result", success = true, id = report.GetProperty("id").GetInt32(),
                     result = new { action = "none" } });
                 await socket.ReceiveAsync(new byte[1024].AsMemory(), limit.Token);
@@ -89,6 +133,14 @@ namespace UmbralBridge.WinUI
                     if (statusKey != "Private.Sharing" || !paired || count != i ||
                         credentials.TokenFor("https://example.invalid") != null)
                         throw new InvalidOperationException($"Loopback attempt {i}: {statusKey}");
+#if UMBRAL_ADAPTERS
+                    if (i == 1)
+                    {
+                        await mediaCheck.Task.WaitAsync(limit.Token);
+                        Console.WriteLine("WSS adapter permissions, private titles, scoped pause and resume passed.");
+                        bindings.Reset();
+                    }
+#endif
                     StopSession();
                     await run.WaitAsync(limit.Token);
                     RestoreConnection();

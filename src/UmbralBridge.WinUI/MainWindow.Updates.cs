@@ -8,6 +8,21 @@ namespace UmbralBridge.WinUI;
 
 public sealed partial class MainWindow
 {
+    private readonly DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromHours(12) };
+    private async void CheckInBackground(object? sender, object? args)
+    {
+        if (updating || closed) return;
+        var channel = saved.Betas;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var result = await AppUpdateService.CheckAsync(VersionText, channel, cancellationToken: timeout.Token);
+            if (!closed && !updating && channel == saved.Betas && result.UpdateAvailable && result.Error == null)
+                UpdateHint.Text = string.Format(Get("About.UpdateHeading"), result.LatestVersion);
+        }
+        catch (Exception) { System.Diagnostics.Trace.WriteLine("Background update check unavailable"); }
+    }
+
     private CancellationTokenSource? updateStop;
     private bool updating => updateStop != null;
     private static readonly string VersionText = System.Diagnostics.FileVersionInfo.GetVersionInfo(

@@ -95,7 +95,30 @@ public sealed partial class MainWindow
 #if DEBUG
             await CheckLoopbackAsync();
 #endif
-            Nav.SelectedItem = Nav.MenuItems[2];
+#if UMBRAL_ADAPTERS
+            Nav.SelectedItem = AdapterTab;
+            Require(AdapterPage.Visibility == Visibility.Visible && AdapterList.Items.Count == 1, "Adapter navigation");
+            Require(!VlcInfo.Text.StartsWith("Private.") && !string.IsNullOrEmpty(VlcInfo.Text), "Localized adapter controls");
+            ActivateAdapter.IsOn = true;
+            Require(active && VlcOptions.Visibility == Visibility.Visible, "VLC opt-in");
+            foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light })
+            {
+                Root.RequestedTheme = theme;
+                await Task.Delay(400);
+                await CaptureAsync(Root, Path.Combine(folder, $"Adapters-{theme}.png"), Root.XamlRoot.RasterizationScale * 96);
+            }
+            ActivateAdapter.IsOn = false;
+            Require(!active && !bindings.Configured, "Disable");
+            File.WriteAllText(RemovalFlag, "");
+            ScanAdapters();
+            Require(removed && ActivateAdapter.Visibility == Visibility.Collapsed, "Remove VLC");
+            File.Delete(RemovalFlag);
+            ScanAdapters();
+            Require(!removed && !active && ActivateAdapter.Visibility == Visibility.Visible, "Restore disabled");
+            Root.RequestedTheme = ElementTheme.Default;
+            Console.WriteLine("Adapter navigation, grants, removal and restore passed.");
+#endif
+            Nav.SelectedItem = Nav.MenuItems[3];
             Require(Updates.Visibility == Visibility.Visible, "Updates");
             await Task.Delay(400);
             await CaptureAsync(Root, Path.Combine(folder, "WinUI-Updates.png"), Root.XamlRoot.RasterizationScale * 96);

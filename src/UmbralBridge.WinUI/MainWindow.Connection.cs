@@ -148,7 +148,11 @@ public sealed partial class MainWindow
             }
 
             RenderConnection();
+#if UMBRAL_ADAPTERS
+            using var active = new PrivateClient { Vlc = bindings };
+#else
             using var active = new PrivateClient();
+#endif
 #if DEBUG
             configureTestClient?.Invoke(active);
 #endif

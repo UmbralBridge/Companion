@@ -55,6 +55,7 @@
       <NavigationView.MenuItems>
           <NavigationViewItem Content="Conexión" Tag="Conexión"><NavigationViewItem.Icon><FontIcon Glyph="&#xE71B;"/></NavigationViewItem.Icon></NavigationViewItem>
           <NavigationViewItem Content="Preferencias" Tag="Preferencias"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon></NavigationViewItem>
+          <NavigationViewItem x:Name="AdapterTab" Visibility="Collapsed" Content="Adaptadores"><NavigationViewItem.Icon><FontIcon Glyph="&#xE74C;"/></NavigationViewItem.Icon></NavigationViewItem>
           <NavigationViewItem Content="Actualizaciones" Tag="Actualizaciones"><NavigationViewItem.Icon><FontIcon Glyph="&#xE895;"/></NavigationViewItem.Icon></NavigationViewItem>
       </NavigationView.MenuItems>
       <Grid RowDefinitions="*,Auto" Background="{ThemeResource CanvasBrush}">
@@ -148,6 +149,36 @@
               </StackPanel>
             </StackPanel>
             <TextBlock x:Name="ConnectionState" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+          <StackPanel x:Name="AdapterPage" Visibility="Collapsed" Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="BrowseAdapters" />
+              <Button x:Name="RefreshAdapters" />
+            </StackPanel>
+            <TextBlock x:Name="CatalogStatus" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Grid x:Name="AdapterGrid" ColumnDefinitions="*,2*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+              <ListView x:Name="AdapterList" SelectionMode="Single" MaxHeight="360" VerticalAlignment="Top"
+                        Background="{ThemeResource RailBrush}" CornerRadius="8" Padding="4"/>
+              <Border x:Name="AdapterBox" Grid.Column="1" CornerRadius="10" Background="{ThemeResource SurfaceBrush}"
+                      BorderBrush="{ThemeResource LineBrush}" BorderThickness="1" Padding="16">
+                <StackPanel Spacing="12">
+                  <TextBlock x:Name="AdapterTitle" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="AdapterDescription" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+                  <Button x:Name="InstallVlc"/>
+                  <ToggleSwitch x:Name="ActivateAdapter" OnContent="" OffContent=""/>
+                  <StackPanel x:Name="VlcOptions" Spacing="10">
+                    <TextBlock x:Name="VlcInfo" TextWrapping="Wrap"/>
+                    <StackPanel x:Name="VlcInstances" Spacing="8"/>
+                    <TextBox x:Name="VlcAlias" MaxLength="48"/>
+                    <NumberBox x:Name="VlcPort" Minimum="1024" Maximum="65535" Value="8080" SpinButtonPlacementMode="Compact" />
+                    <PasswordBox x:Name="VlcSecret" MaxLength="256" />
+                    <CheckBox x:Name="VlcControl"><TextBlock x:Name="VlcControlLabel" TextWrapping="Wrap"/></CheckBox>
+                    <Button x:Name="BindVlc" Style="{StaticResource AccentButtonStyle}"/>
+                  </StackPanel>
+                  <TextBlock x:Name="AdapterMessage" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+              </Border>
+            </Grid>
           </StackPanel>
           <StackPanel x:Name="Updates" Visibility="Collapsed" Spacing="12">
             <TextBlock Text="Canal de actualizaciones" x:Name="ChannelTitle" Style="{StaticResource GroupTitle}"/>

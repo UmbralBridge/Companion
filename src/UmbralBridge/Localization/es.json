@@ -7,6 +7,15 @@
     ]
   },
   "strings": {
+    "Private.VlcInfo": "Conecta hasta cuatro instancias de VLC con HTTP ya activo en 127.0.0.1. Cada permiso dura hasta cerrar Companion o reiniciar VLC. Los permisos se aplican de inmediato.",
+    "Private.VlcPort": "Puerto HTTP local",
+    "Private.VlcPassword": "Contraseña HTTP de VLC",
+    "Private.VlcControl": "Permitir pausa y reanudación",
+    "Private.VlcAdd": "Conectar VLC",
+    "Private.VlcRead": "Solo lectura",
+    "Private.VlcRemove": "Desconectar",
+    "Private.VlcInvalid": "Introduce una contraseña y un puerto libre en la lista. Máximo cuatro instancias.",
+    "Private.VlcFailed": "No se pudo verificar VLC. Comprueba la instalación, el puerto local y la contraseña.",
     "Private.Hold": "Mantener el PC activo hasta cerrar la app",
     "Private.Music": "Contar la música como actividad",
     "Private.AudioFallback": "Detectar también audio sostenido (experimental)",

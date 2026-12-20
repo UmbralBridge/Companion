@@ -1,10 +1,15 @@
 using Microsoft.Win32;
-using System.Windows.Forms;
+
 
 namespace UmbralBridge.Companion.Runtime;
 
 internal static class StartupManager
 {
+    internal static bool StartInTray(bool login, bool reconnect, bool openWindow) =>
+        !openWindow && (login || reconnect);
+
+    internal static bool HideOnClose(bool exiting, bool trayAvailable) => !exiting && trayAvailable;
+
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     internal const string LoginArgument = "--private-login";
@@ -47,7 +52,7 @@ internal static class StartupManager
         var executablePath = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(executablePath))
         {
-            executablePath = Application.ExecutablePath;
+            executablePath = Path.Combine(AppContext.BaseDirectory, "UmbralBridge.exe");
         }
 
 #endif

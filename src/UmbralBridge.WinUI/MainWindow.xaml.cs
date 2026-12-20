@@ -47,6 +47,9 @@ public sealed partial class MainWindow : Window
         };
         Nav.SelectedItem = Nav.MenuItems[1];
         LoadProfile(profileName);
+#if UMBRAL_ADAPTERS
+        SetupAdapters();
+#endif
         AppWindow.Closing += ConfirmClose;
     }
 
@@ -87,7 +90,12 @@ public sealed partial class MainWindow : Window
         Heading.Text = (string)item.Content;
         Connection.Visibility = ReferenceEquals(item, Nav.MenuItems[0]) ? Visibility.Visible : Visibility.Collapsed;
         Preferences.Visibility = ReferenceEquals(item, Nav.MenuItems[1]) ? Visibility.Visible : Visibility.Collapsed;
-        Updates.Visibility = ReferenceEquals(item, Nav.MenuItems[2]) ? Visibility.Visible : Visibility.Collapsed;
+        AdapterPage.Visibility = ReferenceEquals(item, AdapterTab) ? Visibility.Visible : Visibility.Collapsed;
+        if (item != AdapterTab) VlcSecret.Password = "";
+#if UMBRAL_ADAPTERS
+        else if (ready && AdapterGrid.Visibility == Visibility.Visible) ScanAdapters();
+#endif
+        Updates.Visibility = ReferenceEquals(item, Nav.MenuItems[3]) ? Visibility.Visible : Visibility.Collapsed;
         Scroll.ChangeView(null, 0, null);
     }
 
@@ -121,7 +129,7 @@ public sealed partial class MainWindow : Window
     {
         if (allowClose || checking) return;
         args.Cancel = true;
-        if (!dialogOpen && tray?.Visible == true) AppWindow.Hide();
+        if (!dialogOpen && UmbralBridge.Companion.Runtime.StartupManager.HideOnClose(allowClose, tray?.Visible == true)) AppWindow.Hide();
         else if (!dialogOpen) DispatcherQueue.TryEnqueue(RequestExit);
     }
 
@@ -152,9 +160,13 @@ public sealed partial class MainWindow : Window
 
     private void Localize()
     {
-        string[] tabs = ["ConnectionTab", "PreferencesTab", "UpdatesTab"];
+        string[] tabs = ["ConnectionTab", "PreferencesTab", "Adapters", "UpdatesTab"];
         for (int i = 0; i < tabs.Length; i++)
-            ((NavigationViewItem)Nav.MenuItems[i]).Content = Strings.Get("Private." + tabs[i]);
+            if (i != 2) ((NavigationViewItem)Nav.MenuItems[i]).Content = Strings.Get("Private." + tabs[i]);
+        AdapterTab.Content = PreviewText("Adaptadores", "Adapters");
+#if UMBRAL_ADAPTERS
+        LocalizeAdapters();
+#endif
         Heading.Text = (string)((NavigationViewItem)Nav.SelectedItem).Content;
         LanguageCaption.Text = Strings.Get("General.Language");
         StartupCaption.Text = Strings.Get("General.AutoStart");

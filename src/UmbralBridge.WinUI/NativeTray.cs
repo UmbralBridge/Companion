@@ -18,6 +18,7 @@ internal sealed class NativeTray : IDisposable
     private readonly SubclassProc callback;
     private readonly FrameworkElement root;
     private readonly Action open, exit;
+    private readonly Action<bool, uint> endSession;
     private readonly Window menu = new();
     private readonly StackPanel panel = new() { Padding = new Thickness(6), Spacing = 2 };
     private readonly Button launch, quit;
@@ -28,9 +29,10 @@ internal sealed class NativeTray : IDisposable
     internal bool MenuVisible => menu.AppWindow.IsVisible;
     internal ElementTheme Theme => panel.ActualTheme;
 
-    internal NativeTray(Window owner, FrameworkElement root, Action open, Action exit)
+    internal NativeTray(Window owner, FrameworkElement root, Action<bool, uint> endSession, Action open, Action exit)
     {
         this.root = root;
+        this.endSession = endSession;
         this.open = open;
         this.exit = exit;
         data = new IconData { Size = (uint)Marshal.SizeOf<IconData>(), Owner = WindowNative.GetWindowHandle(owner),
@@ -100,6 +102,7 @@ internal sealed class NativeTray : IDisposable
 
     private nint OnMessage(nint hwnd, uint msg, nuint w, nint l, nuint id, nuint context)
     {
+        if (!disposed && msg == 0x16) endSession(w != 0, unchecked((uint)l));
         if (!disposed && msg == taskbarCreated && msg != 0)
             root.DispatcherQueue.TryEnqueue(Refresh);
         if (!disposed && msg == Callback)

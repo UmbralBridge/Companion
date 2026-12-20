@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup Condition="'$(AdapterBundle)' != ''">
+    <DefineConstants>$(DefineConstants);UMBRAL_ADAPTERS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'UmbralBridge' and '$(AdapterBundle)' == ''">
+    <Compile Remove="Adapters/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AdapterBundle)' != '' and ('$(MSBuildProjectName)' == 'UmbralBridge.WinUI' or '$(MSBuildProjectName)' == 'UmbralBridge' or '$(MSBuildProjectName)' == 'UmbralBridge.Tests')">
+    <Reference Include="UmbralBridge.AdapterSdk" HintPath="$(AdapterBundle)/UmbralBridge.AdapterSdk.dll" Private="true" />
+    <Compile Include="../UmbralBridge/Adapters/*.cs" Link="Adapters/%(Filename)%(Extension)" Condition="'$(MSBuildProjectName)' == 'UmbralBridge.WinUI'" />
+    <Content Include="$(AdapterBundle)/vlc.json" Link="OfficialAdapters/vlc.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(AdapterBundle)/Worker/**/*" Exclude="$(AdapterBundle)/Worker/**/*.pdb" Link="Worker/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RequireAdapterWorker" BeforeTargets="CoreCompile" Condition="'$(AdapterBundle)' != ''">
+    <Error Condition="!Exists('$(AdapterBundle)/Worker/UmbralBridge.AdapterHost.exe') or !Exists('$(AdapterBundle)/Worker/wasmtime.dll')" Text="Missing adapter worker. Build the trusted Adapters bundle first." />
+  </Target>
+</Project>

@@ -1,5 +1,10 @@
 # UmbralBridge Companion
 
+## 1.0.0-beta.5 (unreleased)
+
+- Manage official VLC and compatible community modules in WinUI 3. Connect local VLC instances with separate read or control permissions.
+- Move monitor power events, login policy, background update checks and session shutdown handling out of the retired desktop forms. Existing Home Assistant profiles keep their storage locations.
+
 ## 1.0.0-beta.4
 
 Open **UmbralBridge** from Start or run the top-level `UmbralBridge.exe` with the complete WinUI folder present. Closing the window keeps Companion running in the notification area. Use the tray menu to exit. Existing private credentials and preferences carry over. If you used both beta 3 clients, disconnect and select the separate preview profile under Connection to use that pairing. Login startup, signed updates and physical PC setup now use the WinUI desktop client.

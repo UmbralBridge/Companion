@@ -78,6 +78,10 @@ public sealed partial class MainWindow
         var name = ProfileChoice.SelectedIndex == 1 ? "Preview" : "Private";
         try { Registry.SetValue(@"HKEY_CURRENT_USER\Software\UmbralBridge\WinUI3", "SelectedProfile", name); }
         catch (Exception) { ProfileChoice.SelectedIndex = activeProfile; Status.Text = Strings.Get("Private.StorageError"); return; }
+#if UMBRAL_ADAPTERS
+        Revoke();
+        RenderAdapter();
+#endif
         LoadProfile(name);
     }
 
@@ -95,11 +99,27 @@ public sealed partial class MainWindow
 
     internal void StartDesktop(bool login, bool open)
     {
-        tray = new NativeTray(this, Root, ShowWindow, () => { ShowWindow(); RequestExit(); });
-        Closed += (_, _) => tray.Dispose();
-        if (!tray.Visible || !login || open || readFailed || credentialError) Activate();
+        tray = new NativeTray(this, Root, EndSession, ShowWindow, () => { ShowWindow(); RequestExit(); });
+        if (!checking)
+        {
+            sessionEnd.Start();
+            updateTimer.Tick += CheckInBackground;
+            updateTimer.Start();
+            CheckInBackground(null, null);
+        }
+        Closed += (_, _) => { updateTimer.Stop(); sessionEnd.Dispose(); tray.Dispose(); };
+        if (!tray.Visible || !StartupManager.StartInTray(login, false, open) || readFailed || credentialError) Activate();
         else AppWindow.Hide();
         if (canResume && paired && !readFailed && !credentialError) _ = StartSessionAsync();
+    }
+
+    private readonly SessionEndMonitor sessionEnd = new();
+    private void EndSession(bool confirmed, uint flags)
+    {
+        if (!confirmed) { sessionEnd.Cancel(DateTime.UtcNow); return; }
+        allowClose = true;
+        client?.Disconnect(sessionEnd.Confirm(flags));
+        session?.Cancel();
     }
 
     internal void ShowWindow()

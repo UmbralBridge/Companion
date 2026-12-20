@@ -12,6 +12,9 @@ internal sealed class DeviceDeniedException : Exception { }
 /// <summary>A separate connection. No discovery, event bus, MQTT or fallback to public sensors.</summary>
 internal sealed partial class PrivateClient : IDisposable
 {
+#if UMBRAL_ADAPTERS
+    internal VlcBindings? Vlc { get; init; }
+#endif
     private ClientWebSocket _socket = new();
     private int _id;
     private readonly SemaphoreSlim _writer = new(1, 1);
@@ -174,7 +177,12 @@ internal sealed partial class PrivateClient : IDisposable
         try { manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); }
         catch (Exception) { /* Media access can be disabled in Windows. */ }
 
+#if UMBRAL_ADAPTERS
+        Vlc?.Clear();
+        var pipeline = new MediaPipeline(manager) { Vlc = Vlc };
+#else
         var pipeline = new MediaPipeline(manager);
+#endif
         var engine = pipeline.Engine;
         while (!stop.IsCancellationRequested)
         {
@@ -243,7 +251,7 @@ internal sealed partial class PrivateClient : IDisposable
                                 !reply.TryGetProperty("expected_state", out var expected) ||
                                 expected.GetString() is not ("playing" or "paused")) break;
                             using var limit = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
-                            limit.CancelAfter(1400);
+                            limit.CancelAfter(2200);
                             try
                             {
                                 await engine.ExecuteAsync(targets.EnumerateArray().Select(t => t.GetString() ?? "").ToArray(),

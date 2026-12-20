@@ -32,20 +32,18 @@ public class PrivateStartupTests
     [Fact]
     public void StartupAndSavedReconnectStayInTrayUnlessExplicitlyOpened()
     {
-        Assert.True(PrivateForm.StartInTray(true, false, false));
-        Assert.True(PrivateForm.StartInTray(false, true, false));
-        Assert.False(PrivateForm.StartInTray(false, false, false));
-        Assert.False(PrivateForm.StartInTray(true, true, true));
+        Assert.True(StartupManager.StartInTray(true, false, false));
+        Assert.True(StartupManager.StartInTray(false, true, false));
+        Assert.False(StartupManager.StartInTray(false, false, false));
+        Assert.False(StartupManager.StartInTray(true, true, true));
     }
 
     [Fact]
     public void OnlyWindowCloseHidesTheClient()
     {
-        foreach (var reason in Enum.GetValues<System.Windows.Forms.CloseReason>())
-        {
-            Assert.Equal(reason == System.Windows.Forms.CloseReason.UserClosing, PrivateForm.HideOnClose(reason, false));
-            Assert.False(PrivateForm.HideOnClose(reason, true));
-        }
+        Assert.True(StartupManager.HideOnClose(false, true));
+        Assert.False(StartupManager.HideOnClose(true, true));
+        Assert.False(StartupManager.HideOnClose(false, false));
     }
 
     [Fact]

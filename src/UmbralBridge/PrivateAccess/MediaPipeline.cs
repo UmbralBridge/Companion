@@ -11,6 +11,9 @@ internal sealed class MediaPipeline
     private readonly VideoPlayback video = new();
     private readonly AudioPlayers audioPlayers;
     internal readonly MediaEngine Engine;
+#if UMBRAL_ADAPTERS
+    internal VlcBindings? Vlc { get; init; }
+#endif
     private Task<(Dictionary<string, long>? Video, HashSet<int>? Audio)>? probe;
 
     internal MediaPipeline(GlobalSystemMediaTransportControlsSessionManager? manager, params IMediaProvider[] additional)
@@ -25,6 +28,19 @@ internal sealed class MediaPipeline
     {
         bool? native = null;
         List<Player> players = unlocked ? Engine.Collect(process, out native) : [];
+#if UMBRAL_ADAPTERS
+        if (!unlocked) Vlc?.Clear();
+        else if (Vlc is { Configured: true })
+        {
+            // An unscoped fallback must not bypass a read-only grant on the same player.
+            if (players.RemoveAll(p => p.Name.Equals("VLC", StringComparison.OrdinalIgnoreCase)) > 0)
+                native = players.Any(p => p.Playing);
+            var bound = await Vlc.SampleAsync(rules.SendMedia, available, token);
+            players.AddRange(bound);
+            if (bound.Any(p => p.Playing)) native = true;
+        }
+        else Vlc?.Clear();
+#endif
         var kind = players.Where(p => p.Playing).OrderByDescending(p => p.Kind == "video")
             .ThenByDescending(p => p.Kind != "music").FirstOrDefault()?.Kind;
         bool? decoding = false, audible = false;
@@ -74,6 +90,10 @@ internal sealed class MediaPipeline
                 kind = "music";
             }
         }
+#if UMBRAL_ADAPTERS
+        if (Vlc is { Configured: true })
+            players.RemoveAll(p => p.SourcePid == 0 && p.Name.Equals("VLC", StringComparison.OrdinalIgnoreCase));
+#endif
         var ranked = sessions.Rank(players);
         var listed = ranked.Take(16).ToArray();
         var playback = unlocked ? PlaybackState.Resolve(native, kind ?? listed.FirstOrDefault()?.Kind, decoding, audible, music) : default;
@@ -89,6 +109,9 @@ internal sealed class MediaPipeline
         if (!unlocked)
         {
             Engine.Clear();
+#if UMBRAL_ADAPTERS
+            Vlc?.Clear();
+#endif
             audioPlayers.Clear();
             video.Reset();
             audio.Sample(null, Environment.TickCount64);

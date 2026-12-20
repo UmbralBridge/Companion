@@ -8,6 +8,9 @@ on:
     paths:
       - "src/UmbralBridge/**"
       - "src/UmbralBridge.WinUI/**"
+      - "Directory.Build.targets"
+      - "tools/Adapters.commit"
+      - "tools/Build-Adapters.ps1"
       - "tests/**"
       - "tools/ForkSigner/**"
       - "global.json"
@@ -19,6 +22,9 @@ on:
     paths:
       - "src/UmbralBridge/**"
       - "src/UmbralBridge.WinUI/**"
+      - "Directory.Build.targets"
+      - "tools/Adapters.commit"
+      - "tools/Build-Adapters.ps1"
       - "tests/**"
       - "tools/ForkSigner/**"
       - "global.json"
@@ -142,12 +148,42 @@ jobs:
           -p:PublishSingleFile=true
           -o $env:PUBLISH_DIR
 
+      - name: Read reviewed adapter revision
+        if: startsWith(github.ref, 'refs/tags/v')
+        id: adapters
+        run: |
+          $revision = (Get-Content tools/Adapters.commit -Raw).Trim()
+          if ($revision -cnotmatch '^[0-9a-f]{40}$') { throw "Invalid adapter pin" }
+          "ref=$revision" >> $env:GITHUB_OUTPUT
+
+      - name: Checkout adapter sources for release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: UmbralBridge/Adapters
+          ref: ${{ steps.adapters.outputs.ref }}
+          token: ${{ secrets.ADAPTERS_READ_TOKEN || github.token }}
+          path: artifacts/adapter-source
+          persist-credentials: false
+
+      - name: Build and test adapter bundle
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          ./tools/Build-Adapters.ps1 -Source "$env:GITHUB_WORKSPACE/artifacts/adapter-source"
+          "AdapterBundle=$env:GITHUB_WORKSPACE/artifacts/adapter-source/tests/obj/adapter-bundle-v1" >> $env:GITHUB_ENV
+
       - name: Package the WinUI 3 desktop and tray client
         run: |
-          dotnet restore src/UmbralBridge.WinUI --locked-mode -r win-x64 -p:SelfContained=true
+          dotnet restore src/UmbralBridge.WinUI --locked-mode -r win-x64 -p:SelfContained=true -p:Configuration=Release
           if ($LASTEXITCODE) { throw "WinUI restore failed" }
           dotnet publish src/UmbralBridge.WinUI --no-restore -c Release -r win-x64 --self-contained true -o "$env:PUBLISH_DIR/WinUI"
           if ($LASTEXITCODE -or !(Test-Path "$env:PUBLISH_DIR/WinUI/UmbralBridge.WinUI.exe")) { throw "WinUI publish failed" }
+
+          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            foreach ($asset in 'Worker/UmbralBridge.AdapterHost.exe','Worker/wasmtime.dll','UmbralBridge.AdapterSdk.dll','OfficialAdapters/vlc.json') {
+              if (!(Test-Path "$env:PUBLISH_DIR/WinUI/$asset")) { throw "Missing $asset" }
+            }
+          }
 
           # Publish omits generated XAML and the resource index on some SDK versions.
           foreach ($asset in 'App.xbf','MainWindow.xbf','UmbralBridge.WinUI.pri') {

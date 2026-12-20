@@ -1,21 +1,26 @@
 using System.Runtime.InteropServices;
-using System.Windows.Forms;
+
 
 namespace UmbralBridge.Companion.SystemStatus;
 
-internal sealed class MonitorPowerStateService : NativeWindow, IDisposable
+internal sealed class MonitorPowerStateService : IDisposable
 {
     private const uint DeviceNotifyWindowHandle = 0x0;
     private const int WmPowerBroadcast = 0x0218;
     private const int PbtPowerSettingChange = 0x8013;
     private static readonly Guid ConsoleDisplayState = new("6fe69556-704a-47a0-8f24-c28d936fda47");
 
+    private delegate nint Subclass(nint hwnd, uint msg, nuint w, nint l, nuint id, nuint data);
+    private readonly Subclass callback;
+    private nint window;
     private IntPtr _registrationHandle;
 
     public MonitorPowerStateService()
     {
-        CreateHandle(new CreateParams());
-        _registrationHandle = RegisterPowerSettingNotification(Handle, ConsoleDisplayState, DeviceNotifyWindowHandle);
+        callback = WndProc;
+        window = CreateWindowEx(0, "STATIC", null, 0, 0, 0, 0, 0, new nint(-3), 0, 0, 0);
+        if (window == 0 || !SetWindowSubclass(window, callback, 1, 0)) { Dispose(); return; }
+        _registrationHandle = RegisterPowerSettingNotification(window, ConsoleDisplayState, DeviceNotifyWindowHandle);
     }
 
     /// <summary>Raised when the monitor power state actually changes (on/off/dimmed) — drives push updates.</summary>
@@ -31,15 +36,18 @@ internal sealed class MonitorPowerStateService : NativeWindow, IDisposable
             _registrationHandle = IntPtr.Zero;
         }
 
-        DestroyHandle();
+        if (window == 0) return;
+        RemoveWindowSubclass(window, callback, 1);
+        DestroyWindow(window);
+        window = 0;
     }
 
-    protected override void WndProc(ref Message message)
+    private nint WndProc(nint hwnd, uint msg, nuint w, nint l, nuint id, nuint data)
     {
-        if (message.Msg == WmPowerBroadcast && message.WParam == (IntPtr)PbtPowerSettingChange)
+        if (msg == WmPowerBroadcast && w == PbtPowerSettingChange && l != 0)
         {
-            var settings = Marshal.PtrToStructure<PowerBroadcastSetting>(message.LParam);
-            if (settings.PowerSetting == ConsoleDisplayState)
+            var settings = Marshal.PtrToStructure<PowerBroadcastSetting>(l);
+            if (settings.PowerSetting == ConsoleDisplayState && settings.DataLength == sizeof(uint))
             {
                 var newState = settings.Data switch
                 {
@@ -55,13 +63,18 @@ internal sealed class MonitorPowerStateService : NativeWindow, IDisposable
                     StateChanged?.Invoke(this, EventArgs.Empty);
                 }
 
-                message.Result = (IntPtr)1;
-                return;
+                return 1;
             }
         }
-
-        base.WndProc(ref message);
+        return DefSubclassProc(hwnd, msg, w, l);
     }
+
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    private static extern nint CreateWindowEx(uint ex, string cls, string? title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param);
+    [DllImport("user32")] private static extern bool DestroyWindow(nint hwnd);
+    [DllImport("comctl32")] private static extern bool SetWindowSubclass(nint hwnd, Subclass proc, nuint id, nuint data);
+    [DllImport("comctl32")] private static extern bool RemoveWindowSubclass(nint hwnd, Subclass proc, nuint id);
+    [DllImport("comctl32")] private static extern nint DefSubclassProc(nint hwnd, uint msg, nuint w, nint l);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr RegisterPowerSettingNotification(IntPtr handle, [In] Guid powerSettingGuid, uint flags);
@@ -74,6 +87,6 @@ internal sealed class MonitorPowerStateService : NativeWindow, IDisposable
     {
         public Guid PowerSetting;
         public uint DataLength;
-        public byte Data;
+        public uint Data;
     }
 }

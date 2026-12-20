@@ -17,6 +17,7 @@ internal sealed class VlcAdapter(IVlcTransport transport, bool control, LocalAda
         control ? new[] { "observe", "play", "pause" }.Intersect(local?.Module.Manifest.Capabilities ?? ["observe","play","pause"]).ToArray() : ["observe"]);
     internal static Manifest Official => Module.Value.Manifest;
     internal int Pid => transport.Pid;
+    internal bool Exited => transport.Exited;
     public bool ControlAllowed => control;
     public string Alias { get; set; } = "";
     private string? _session;
@@ -95,6 +96,14 @@ internal sealed class VlcBindings
     }
     public IEnumerable<KeyValuePair<int, VlcAdapter>> Instances => _bindings.OrderBy(p => p.Key);
     public bool Configured => !_bindings.IsEmpty;
+    public bool RemoveExited()
+    {
+        bool changed = false;
+        foreach (var pair in _bindings)
+            if (pair.Value.Exited) changed |= _bindings.TryRemove(pair);
+        return changed;
+    }
+
     public void Remove(int port) => _bindings.TryRemove(port, out _);
     public void Set(int port, IVlcTransport transport, bool control, string alias = "") => _bindings[port] = new(transport, control, Selected) { Alias = alias };
     public void Clear() { foreach (var source in _bindings.Values) source.Clear(); }

@@ -26,6 +26,14 @@ public sealed partial class MainWindow
     private bool SelectedActive => active && SelectedPackage?.File == bindings.Selected?.File;
 
     private FileSystemWatcher? watcher;
+    private readonly DispatcherTimer checkPlayers = new() { Interval = TimeSpan.FromSeconds(2) };
+
+    private void RefreshPlayers()
+    {
+        if (bindings.RemoveExited() && SelectedActive) RenderInstances();
+        if (!bindings.Configured) checkPlayers.Stop();
+    }
+
     private readonly DispatcherTimer rescan = new() { Interval = TimeSpan.FromMilliseconds(500) };
 
     private void QueueScan(object sender, FileSystemEventArgs args)
@@ -81,6 +89,7 @@ public sealed partial class MainWindow
         };
         ActivateAdapter.Toggled += ToggleAdapter;
         BindVlc.Click += BindInstance;
+        checkPlayers.Tick += (_, _) => RefreshPlayers();
         Closed += (_, _) => { watcher?.Dispose(); rescan.Stop(); Revoke(); };
         ScanAdapters();
         if (checking) return;
@@ -115,6 +124,7 @@ public sealed partial class MainWindow
     private void Revoke()
     {
         revision++;
+        checkPlayers.Stop();
         bindings.Reset();
         active = false;
     }
@@ -166,18 +176,23 @@ public sealed partial class MainWindow
             ActivateAdapter.IsOn = SelectedActive;
             VlcOptions.Visibility = SelectedActive ? Visibility.Visible : Visibility.Collapsed;
             VlcControl.IsEnabled = manifest.Capabilities.Any(c => c is "play" or "pause");
-            VlcInstances.Children.Clear();
-            if (!SelectedActive) return;
-            foreach (var (port, instance) in bindings.Instances)
-            {
-                var mode = instance.ControlAllowed ? PreviewText("Lectura y control", "Read and control") : Get("Private.VlcRead");
-                VlcInstances.Children.Add(new TextBlock { Text = $"{instance.Alias} · {port} · {mode}", TextWrapping = TextWrapping.Wrap });
-                var remove = new Button { Content = Get("Private.VlcRemove") };
-                remove.Click += (_, _) => { bindings.Remove(port); RenderAdapter(); };
-                VlcInstances.Children.Add(remove);
-            }
+            RenderInstances();
         }
         finally { rendering = false; }
+    }
+
+    private void RenderInstances()
+    {
+        VlcInstances.Children.Clear();
+        if (!SelectedActive) return;
+        foreach (var (port, instance) in bindings.Instances)
+        {
+            var mode = instance.ControlAllowed ? PreviewText("Lectura y control", "Read and control") : Get("Private.VlcRead");
+            VlcInstances.Children.Add(new TextBlock { Text = $"{instance.Alias} · {port} · {mode}", TextWrapping = TextWrapping.Wrap });
+            var remove = new Button { Content = Get("Private.VlcRemove") };
+            remove.Click += (_, _) => { bindings.Remove(port); RenderAdapter(); };
+            VlcInstances.Children.Add(remove);
+        }
     }
 
     private async void ToggleAdapter(object sender, RoutedEventArgs args)
@@ -215,6 +230,7 @@ public sealed partial class MainWindow
 
     private async void BindInstance(object sender, RoutedEventArgs args)
     {
+        RefreshPlayers();
         int port = (int)VlcPort.Value;
         var secret = VlcSecret.Password;
         VlcSecret.Password = "";
@@ -234,9 +250,10 @@ public sealed partial class MainWindow
             if (!Valid()) return;
             if (endpoint.Pid <= 0 || bindings.Instances.Any(p => p.Value.Pid == endpoint.Pid)) throw new InvalidOperationException();
             bindings.Set(port, endpoint, control, alias);
+            checkPlayers.Start();
             RenderAdapter();
         }
-        catch (Exception) { if (Valid()) AdapterMessage.Text = Get("Private.VlcFailed"); }
+        catch (Exception error) { if (Valid()) AdapterMessage.Text = Get(VlcTransport.FailureKey(error)); }
         finally { if (!closed) BindVlc.IsEnabled = true; }
     }
 }

@@ -26,6 +26,41 @@ public class VlcAdapterTests
         Assert.Equal("pid_123_video", Assert.Single(video).Key);
     }
 
+    [Fact]
+    public void A_paused_video_does_not_mask_the_playing_song_during_a_decoder_tail()
+    {
+        var video = new VideoPlayback();
+        video.Sample(new() { ["pid_12_video"] = 1 }, 0);
+        video.Sample(new() { ["pid_12_video"] = 2 }, 2000);
+        var counters = new Dictionary<string, long> { ["pid_12_video"] = 3 };
+        var players = new List<Player> {
+            new("a", "Video", "video", false, true) { SourcePid = 12 },
+            new("b", "Audio", "music", true, true) { SourcePid = 13, Title = "Song" }
+        };
+        MediaPipeline.ExcludeAdapterSources(players, counters, null);
+        var decoding = video.Sample(counters, 4000);
+        var ranked = new MediaSessions().Rank(players);
+        var selected = MediaSessions.Primary(ranked, true, decoding);
+        Assert.Equal("Song", selected?.Title);
+        Assert.True(selected?.Toggle);
+        Assert.Equal("music", PlaybackState.Resolve(true, selected?.Kind, decoding, false, true).Type);
+    }
+
+    [Fact]
+    public async Task Closing_a_port_is_distinct_from_a_password_failure()
+    {
+        using var endpoint = new TcpListener(IPAddress.Loopback, 0);
+        endpoint.Start();
+        int port = ((IPEndPoint)endpoint.LocalEndpoint).Port;
+        endpoint.Stop();
+        var source = new VlcTransport(port, "test");
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            source.ReadAsync(VlcOperation.Observe, () => true, TestContext.Current.CancellationToken));
+        Assert.Equal("Private.VlcPortClosed", VlcTransport.FailureKey(error));
+        Assert.Equal("Private.VlcTimeout", VlcTransport.FailureKey(new TaskCanceledException()));
+        Assert.Equal("Private.VlcFailed", VlcTransport.FailureKey(new IOException()));
+    }
+
     private sealed class Fake(int pid) : IVlcTransport
     {
         public int Pid => pid;
@@ -192,6 +227,11 @@ public class VlcAdapterTests
                 Assert.Equal("playing", track?.State);
                 Assert.Equal(music ? "music" : "video", track?.Kind);
             }
+            var wrongPassword = new VlcTransport(endpoints[0].Port, "wrong-password");
+            var rejected = await Assert.ThrowsAsync<HttpRequestException>(() =>
+                wrongPassword.ReadAsync(VlcOperation.Observe, () => true, token));
+            Assert.Equal("Private.VlcPasswordRejected", VlcTransport.FailureKey(rejected));
+            Assert.False(bindings.RemoveExited());
             var pipeline = new MediaPipeline(null) { Vlc = bindings };
             var engine = pipeline.Engine;
             async Task<Player[]> Sample()
@@ -247,6 +287,9 @@ public class VlcAdapterTests
             Assert.Null(song.SetPlaying);
             children[0].Kill();
             await children[0].WaitForExitAsync(token);
+            Assert.True(bindings.RemoveExited());
+            Assert.False(bindings.RemoveExited());
+            Assert.Equal(musicPlayer.Port, Assert.Single(bindings.Instances).Key);
             var remaining = Assert.Single(await bindings.SampleAsync(false, () => true, token));
             Assert.Equal(song.Id, remaining.Id);
             Assert.True(remaining.Playing);

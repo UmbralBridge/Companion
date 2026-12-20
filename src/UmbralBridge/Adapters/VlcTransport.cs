@@ -14,6 +14,7 @@ internal enum VlcOperation { Observe, Play, Pause }
 internal interface IVlcTransport
 {
     int Pid { get; }
+    bool Exited => false;
     Task<VlcTrack?> ReadAsync(VlcOperation operation, Func<bool> allowed, CancellationToken token);
 }
 
@@ -23,6 +24,33 @@ internal sealed class VlcTransport(int port, string password) : IVlcTransport
 {
     private (int Pid, long Started)? _owner;
     public int Pid => _owner?.Pid ?? 0;
+
+    // A timeout or a stopped track does not imply process exit. Never transfer
+    // a grant to a new instance that recycled the port or process ID.
+    public bool Exited
+    {
+        get
+        {
+            if (_owner is not { } owner) return false;
+            try
+            {
+                using var process = Process.GetProcessById(owner.Pid);
+                return process.HasExited || process.StartTime.ToUniversalTime().Ticks != owner.Started;
+            }
+            catch (ArgumentException) { return true; }
+            catch (InvalidOperationException) { return true; }
+            catch (System.ComponentModel.Win32Exception) { return false; }
+        }
+    }
+
+    internal static string FailureKey(Exception error) => error switch
+    {
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Private.VlcPasswordRejected",
+        HttpRequestException { InnerException: SocketException { SocketErrorCode: SocketError.ConnectionRefused } }
+            => "Private.VlcPortClosed",
+        OperationCanceledException => "Private.VlcTimeout",
+        _ => "Private.VlcFailed"
+    };
 
     [DllImport("iphlpapi.dll")]
     private static extern uint GetExtendedTcpTable(byte[]? table, ref int size, bool sort,

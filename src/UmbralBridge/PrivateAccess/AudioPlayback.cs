@@ -31,8 +31,8 @@ internal sealed class AudioPlayback
         {
             using var current = Process.GetCurrentProcess();
             using var devices = new MMDeviceEnumerator();
-            var sources = new HashSet<int>();
-            foreach (var device in devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+            var endpoints = devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
+            return CollectSources(endpoints, (device, sources) =>
             {
                 using (device)
                 {
@@ -50,9 +50,22 @@ internal sealed class AudioPlayback
                         catch (ArgumentException) { /* The audio source exited. */ }
                     }
                 }
-            }
-            return sources;
+            });
         }
         catch (Exception) { return null; }
+    }
+
+    // An unplugged endpoint should not hide activity on another output. An
+    // incomplete scan without positive evidence is unknown, not silence.
+    internal static HashSet<int>? CollectSources<T>(IEnumerable<T> endpoints, Action<T, HashSet<int>> read)
+    {
+        var sources = new HashSet<int>();
+        var incomplete = false;
+        foreach (var endpoint in endpoints)
+        {
+            try { read(endpoint, sources); }
+            catch (Exception) { incomplete = true; }
+        }
+        return incomplete && sources.Count == 0 ? null : sources;
     }
 }

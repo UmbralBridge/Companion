@@ -116,6 +116,32 @@ public class PcActivityTests
         Assert.False(video.Sample(new(), 26000));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Losing_one_output_does_not_reset_another_players_activity(bool failedFirst)
+    {
+        var audio = new AudioPlayback();
+        Assert.Null(audio.Sample([42], 0));
+        var sources = AudioPlayback.CollectSources(new[] { failedFirst, !failedFirst }, (failed, ids) =>
+        {
+            if (failed) throw new InvalidOperationException("Endpoint disconnected");
+            ids.Add(42);
+        });
+        Assert.True(audio.Sample(sources, 4000));
+        Assert.Equal(42, Assert.Single(audio.Sustained));
+    }
+
+    [Fact]
+    public void Incomplete_audio_scan_is_not_silence()
+    {
+        Assert.Null(AudioPlayback.CollectSources(new[] { 1, 2 }, (id, _) =>
+        {
+            if (id == 2) throw new InvalidOperationException("Endpoint disconnected");
+        }));
+        Assert.Empty(AudioPlayback.CollectSources(new[] { 1 }, (_, _) => { })!);
+    }
+
     [Fact]
     public void AudioFallbackRequiresSustainedSignalFromOneSource()
     {

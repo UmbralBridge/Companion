@@ -64,6 +64,26 @@ public class ForkUpdateTests
             Assert.Equal("Private.Unsupported", PrivateUpdate.BlockReason(result));
     }
 
+    [Fact]
+    public async Task ReleaseCandidateUpgradesBetaOnlyOnOptInChannel()
+    {
+        using var github = new GitHub("""
+            [{"tag_name":"v1.1.0-alpha.1","prerelease":true},
+             {"tag_name":"v1.0.0-beta.5","prerelease":true},
+             {"tag_name":"v1.0.0-rc.1","prerelease":true,"assets":[
+               {"name":"UmbralBridge-Setup-1.0.0-rc.1.exe",
+                "browser_download_url":"https://github.com/UmbralBridge/Companion/releases/download/v1.0.0-rc.1/UmbralBridge-Setup-1.0.0-rc.1.exe"}]}]
+            """);
+        using var client = new HttpClient(github);
+        var update = await AppUpdateService.CheckReleaseAsync(client, "1.0.0-beta.5", true, TestContext.Current.CancellationToken);
+        Assert.Equal("v1.0.0-rc.1", update.LatestVersion);
+        Assert.True(update.UpdateAvailable);
+        Assert.False(AppUpdateService.InChannel("v1.0.0-rc.1", false));
+        Assert.True(AppUpdateService.IsNewerVersion("1.0.0", "1.0.0-rc.1"));
+        Assert.Equal("Private.NoInstaller", PrivateUpdate.BlockReason(update));
+        Assert.Equal(MLDsa.IsSupported ? null : "Private.Unsupported", PrivateUpdate.BlockReason(update, true));
+    }
+
     [Theory]
     [InlineData("10.15.0-beta.1", true)]
     [InlineData("10.15.0-beta.2", false)]
@@ -72,7 +92,7 @@ public class ForkUpdateTests
     {
         using var github = new GitHub("""
             [{"tag_name":"v12.0.0-alpha.1","prerelease":true},
-             {"tag_name":"v11.0.0-rc.1","prerelease":true},
+             {"tag_name":"v11.0.0-rc.1","prerelease":true,"draft":true},
              {"tag_name":"v10.15.0-beta.1","prerelease":true},
              {"tag_name":"v10.15.0-beta.2","prerelease":true,"assets":[
                {"name":"UmbralBridge-Setup-10.15.0-beta.2.exe",

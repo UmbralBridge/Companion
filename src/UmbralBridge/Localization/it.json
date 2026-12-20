@@ -76,7 +76,7 @@
     "Private.ProtocolError": "Unexpected response. Check the URL and update the Home Assistant integration.",
     "Private.StartupError": "Could not configure startup. Check permissions and other installations of UmbralBridge.",
     "Private.NoInstaller": "No compatible installer is available.",
-    "Private.IncludeBetas": "Include beta releases",
+    "Private.IncludeBetas": "Includi versioni beta e candidate al rilascio",
     "Private.Unsupported": "ML-DSA-87 is unavailable on this PC. Installation is blocked.",
     "Private.NoKey": "This build has no valid signing key. Installation is blocked.",
     "Private.Cancel": "Cancel",

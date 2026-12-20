@@ -54,7 +54,8 @@ internal static class AppUpdateService
         try
         {
             var version = ForkRelease.VersionOf(tag);
-            return !version.Contains('-') || (includeBetas && version.Contains("-beta.", StringComparison.Ordinal));
+            return !version.Contains('-') || (includeBetas &&
+                (version.Contains("-beta.", StringComparison.Ordinal) || version.Contains("-rc.", StringComparison.Ordinal)));
         }
         catch (InvalidDataException) { return false; }
     }

@@ -76,7 +76,7 @@
     "Private.ProtocolError": "Respuesta inesperada. Revisa la URL y actualiza la integración de Home Assistant.",
     "Private.StartupError": "No se pudo configurar el inicio automático. Revisa los permisos y si hay otra instalación de UmbralBridge.",
     "Private.NoInstaller": "No hay un instalador compatible.",
-    "Private.IncludeBetas": "Incluir versiones beta",
+    "Private.IncludeBetas": "Incluir versiones beta y candidatas (RC)",
     "Private.Unsupported": "Este PC no admite ML-DSA-87. Instalación bloqueada.",
     "Private.NoKey": "Esta versión no incluye una clave pública válida. Instalación bloqueada.",
     "Private.Cancel": "Cancelar",

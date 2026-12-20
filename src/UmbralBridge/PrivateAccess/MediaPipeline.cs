@@ -16,6 +16,20 @@ internal sealed class MediaPipeline
 #endif
     private Task<(Dictionary<string, long>? Video, HashSet<int>? Audio)>? probe;
 
+    // Buffered sound and GPU counters may still advance just after a confirmed pause.
+    internal static void ExcludeAdapterSources(IEnumerable<Player> players, Dictionary<string, long>? video, HashSet<int>? audio)
+    {
+        foreach (var player in players)
+        {
+            if (player.SourcePid <= 0) continue;
+            audio?.Remove(player.SourcePid);
+            if (video is null) continue;
+            var prefix = $"pid_{player.SourcePid}_";
+            foreach (var key in video.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToArray())
+                video.Remove(key);
+        }
+    }
+
     internal MediaPipeline(GlobalSystemMediaTransportControlsSessionManager? manager, params IMediaProvider[] additional)
     {
         Engine = new MediaEngine([new WindowsSessions(manager, sessions), .. additional]);
@@ -37,7 +51,7 @@ internal sealed class MediaPipeline
                 native = players.Any(p => p.Playing);
             var bound = await Vlc.SampleAsync(rules.SendMedia, available, token);
             players.AddRange(bound);
-            if (bound.Any(p => p.Playing)) native = true;
+            if (bound.Any()) native = native == true || bound.Any(p => p.Playing);
         }
         else Vlc?.Clear();
 #endif
@@ -56,6 +70,7 @@ internal sealed class MediaPipeline
             if (ready && probe is not null && await Task.WhenAny(probe, Task.Delay(800, token)) == probe)
             {
                 var sample = await probe;
+                ExcludeAdapterSources(players, sample.Video, sample.Audio);
                 decoders = sample.Video;
                 var now = Environment.TickCount64;
                 decoding = video.Sample(sample.Video, now);

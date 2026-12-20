@@ -3,9 +3,11 @@ param(
     [string]$Source = "$PSScriptRoot/../../Adapters",
     [string]$Bundle,
     [string]$LiveVlcFixture,
+    [string]$LiveAudioFixture,
     [switch]$PrepareOnly
 )
 $ErrorActionPreference = 'Stop'
+$previousAudio = $env:UMBRAL_VLC_AUDIO_FIXTURE
 $previous = $env:UMBRAL_VLC_FIXTURE
 Push-Location "$PSScriptRoot/.."
 try {
@@ -26,9 +28,12 @@ try {
     dotnet build src/UmbralBridge.WinUI -c Release "-p:AdapterBundle=$dir" -p:RestoreLockedMode=true
     if ($LASTEXITCODE) { throw 'WinUI build failed' }
     $env:UMBRAL_VLC_FIXTURE = if ($LiveVlcFixture) { (Resolve-Path $LiveVlcFixture).Path } else { $null }
+    if ($LiveAudioFixture -and !$LiveVlcFixture) { throw 'Mixed mode also requires -LiveVlcFixture' }
+    $env:UMBRAL_VLC_AUDIO_FIXTURE = if ($LiveAudioFixture) { (Resolve-Path $LiveAudioFixture).Path } else { $null }
     dotnet test --project tests/UmbralBridge.Tests -c Release "-p:AdapterBundle=$dir" --filter-class '*AdapterCatalogTests' --filter-class '*VlcAdapterTests'
     if ($LASTEXITCODE) { throw 'Adapter tests failed' }
 } finally {
     $env:UMBRAL_VLC_FIXTURE = $previous
+    $env:UMBRAL_VLC_AUDIO_FIXTURE = $previousAudio
     Pop-Location
 }

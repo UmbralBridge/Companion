@@ -1,6 +1,14 @@
 # UmbralBridge Companion
 
-## 1.0.0-beta.5 (unreleased)
+## 1.0.0-rc.1
+
+- Release unused VLC slots when a player exits. Keep bindings during pauses and temporary HTTP failures.
+- Distinguish closed ports, rejected passwords and timeouts. Ignore delayed driver activity from sessions already reported by VLC.
+- Offer release candidates on the optional beta and RC update channel.
+
+Upgrading from beta.5 or earlier requires downloading and running the signed-off setup manually. Keep your existing installation and Home Assistant pairing. VLC HTTP bindings are session-only and must be reconnected after restarting Companion. Use Integration 1.0.0-rc.1 for the updated dashboard.
+
+## 1.0.0-beta.5
 
 - Manage official VLC and compatible community modules in WinUI 3. Connect local VLC instances with separate read or control permissions.
 - Move monitor power events, login policy, background update checks and session shutdown handling out of the retired desktop forms. Existing Home Assistant profiles keep their storage locations.

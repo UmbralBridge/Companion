@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using NAudio.Wave;
 using UmbralBridge.Companion.Configuration;
 using UmbralBridge.Companion.Localization;
 using UmbralBridge.Companion.Logging;
@@ -18,6 +19,28 @@ namespace UmbralBridge.Companion.Tests;
 [Collection("Sendspin storage")]
 public class SendspinTests : IDisposable
 {
+    private sealed class StereoFrame : ISampleProvider
+    {
+        public WaveFormat WaveFormat => WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
+        public int Read(Span<float> buffer)
+        {
+            buffer[0] = 0.25f;
+            buffer[1] = -0.5f;
+            return 2;
+        }
+    }
+
+    [Fact]
+    public void Shared_surround_preserves_front_channels_and_leaves_other_speakers_silent()
+    {
+        var mix = new WaveFormatExtensible(48000, 32, 6);
+        var output = SendspinWasapiOutput.ForDevice(new StereoFrame(), mix);
+        Assert.Same(mix, output.WaveFormat);
+        var frame = new float[6];
+        Assert.Equal(24, output.Read(System.Runtime.InteropServices.MemoryMarshal.AsBytes(frame.AsSpan())));
+        Assert.Equal(new float[] { 0.25f, -0.5f, 0, 0, 0, 0 }, frame);
+    }
+
     private readonly string _folder = Directory.CreateTempSubdirectory("hass-agent-sendspin-").FullName;
     private readonly Func<bool> _isAtConsole = SendspinPlayerService.IsAtConsole;
 

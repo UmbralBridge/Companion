@@ -2,6 +2,7 @@ using System.Reflection;
 using UmbralBridge.Companion.Logging;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 using Sendspin.SDK.Audio;
 using Sendspin.SDK.Models;
 
@@ -306,7 +307,8 @@ internal sealed class SendspinWasapiOutput : IAudioPlayer
             // Ours before Init: an Init that throws leaves it to the catch below to dispose.
             _out = output;
             output.PlaybackStopped += OnPlaybackStopped;
-            output.Init(_gain);
+            using var client = device.CreateAudioClient();
+            output.Init(ForDevice(_gain, client.MixFormat));
             MeasureLatency(output);
             if (_wantPlaying)
             {
@@ -324,6 +326,27 @@ internal sealed class SendspinWasapiOutput : IAudioPlayer
             SetDevice(null, null);
             StartRetry();
         }
+    }
+
+    // Some HDMI endpoints reject automatic stereo conversion in shared mode.
+    // Resample before expanding so an ordinary stereo stream stays on front L/R.
+    internal static IWaveProvider ForDevice(ISampleProvider source, WaveFormat mix)
+    {
+        if (source.WaveFormat.Channels != 2 || mix.Channels <= 2 ||
+            mix is not WaveFormatExtensible ext || (ext.ChannelMask & 3) != 3 ||
+            ext.BitsPerSample != 32 || ext.SubFormat != new Guid("00000003-0000-0010-8000-00aa00389b71"))
+            return new SampleToWaveProvider(source);
+        if (source.WaveFormat.SampleRate != mix.SampleRate)
+            source = new WdlResamplingSampleProvider(source, mix.SampleRate);
+        var matrix = new float[2, mix.Channels];
+        matrix[0, 0] = matrix[1, 1] = 1;
+        return new DeviceFormat(new SampleToWaveProvider(new ChannelMixerSampleProvider(source, matrix)), mix);
+    }
+
+    private sealed class DeviceFormat(IWaveProvider source, WaveFormat format) : IWaveProvider
+    {
+        public WaveFormat WaveFormat => format;
+        public int Read(Span<byte> buffer) => source.Read(buffer);
     }
 
     private MMDevice? FindDevice()

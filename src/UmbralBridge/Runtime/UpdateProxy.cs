@@ -1,5 +1,7 @@
 using System.Net;
+#if !WINUI_CLIENT
 using UmbralBridge.Companion.Configuration;
+#endif
 
 namespace UmbralBridge.Companion.Runtime;
 
@@ -33,9 +35,11 @@ internal sealed class UpdateProxy
     /// <summary>The proxy Windows is set to, with the Windows login: as before the setting.</summary>
     public static UpdateProxy Windows { get; } = new(null, null);
 
+#if !WINUI_CLIENT
     public static UpdateProxy From(CompanionSettings settings) =>
         Create(settings.UpdateProxyCustom, settings.UpdateProxyAddress,
             settings.UpdateProxyLogin, settings.UpdateProxyUser, settings.GetUpdateProxyPassword());
+#endif
 
     /// <summary>
     /// The proxy of these values. One whose address cannot be read carries a

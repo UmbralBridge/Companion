@@ -1,5 +1,5 @@
 ﻿#ifndef MyAppVersion
-#define MyAppVersion "1.0.0-beta.3"
+#define MyAppVersion "1.0.0-beta.4"
 #endif
 
 ; The file version resource takes numbers only: a pre-release ("10.9.0-beta.1") keeps its
@@ -130,7 +130,7 @@ hungarian.KioskTaskNotEnabled=A kioszk mód feladatát (UmbralBridge\Kiosk) nem 
 Name: "powerfirst"; Description: "{cm:TaskPower}"; GroupDescription: "{cm:TaskGroupPower}"; Flags: checkedonce; Check: OfferPowerByDefault
 Name: "powerpair"; Description: "{code:PowerTaskDescription}"; GroupDescription: "{cm:TaskGroupPower}"; Flags: unchecked checkedonce; Check: not OfferPowerByDefault
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:TaskGroupStartup}"
+Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:TaskGroupStartup}"; Check: IsFirstInstall
 ; checkedonce: Setup remembers task selections across runs (UsePreviousTasks),
 ; so one past clean install would silently repeat on every later update.
 ; This keeps the task available but never pre-ticked on an upgrade.
@@ -144,8 +144,10 @@ Source: "..\artifacts\UmbralBridge\win-x64\*"; DestDir: "{app}"; Flags: ignoreve
 [Dirs]
 Name: "{commonappdata}\UmbralBridge"
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\UmbralBridge WinUI 3.lnk"
+
 [Icons]
-Name: "{autoprograms}\UmbralBridge WinUI 3"; Filename: "{app}\WinUI\UmbralBridge.WinUI.exe"; WorkingDir: "{app}\WinUI"
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 

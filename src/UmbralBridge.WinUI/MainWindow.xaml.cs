@@ -13,7 +13,7 @@ namespace UmbralBridge.WinUI;
 public sealed partial class MainWindow : Window
 {
     private bool ready;
-    private readonly PreviewProfile profile;
+    private PreviewProfile profile = null!;
     private readonly string[] languages = [Strings.SystemLanguage, .. Strings.AvailableLanguages];
     private PreviewSettings saved = PreviewSettings.Default;
     private PrivateRules rules = PrivateRules.Default;
@@ -22,13 +22,14 @@ public sealed partial class MainWindow : Window
     internal MainWindow(string folder, string profileName)
     {
         InitializeComponent();
-        credentials = new PrivateProfile(CredentialRoot + profileName);
+        checking = profileName.StartsWith("Checks", StringComparison.Ordinal);
+        dataRoot = folder;
         Closed += (_, _) =>
         {
             closed = true;
+            updateStop?.Cancel();
             StopSession();
         };
-        profile = new PreviewProfile(folder);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragArea);
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
@@ -45,13 +46,8 @@ public sealed partial class MainWindow : Window
             Root.XamlRoot.Changed += (root, _) => SetMinimumSize(root.RasterizationScale);
         };
         Nav.SelectedItem = Nav.MenuItems[1];
-        try { saved = profile.Load(); }
-        catch (Exception) { readFailed = true; }
-        ApplySettings(saved);
-        RestoreConnection();
+        LoadProfile(profileName);
         AppWindow.Closing += ConfirmClose;
-        ready = true;
-        Changed();
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -121,12 +117,17 @@ public sealed partial class MainWindow : Window
         (!double.IsFinite(Minutes.Value) || Minutes.Value != saved.Minutes || !saved.Matches(Read()));
 
     private bool allowClose;
-    private async void ConfirmClose(AppWindow sender, AppWindowClosingEventArgs args)
+    private void ConfirmClose(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (allowClose) return;
-        if (dialogOpen) { args.Cancel = true; return; }
-        if (!HasPendingChanges()) return;
+        if (allowClose || checking) return;
         args.Cancel = true;
+        if (!dialogOpen) AppWindow.Hide();
+    }
+
+    private async void RequestExit()
+    {
+        if (dialogOpen) return;
+        if (!HasPendingChanges()) { ExitForInstaller(); return; }
         dialogOpen = true;
         try
         {
@@ -165,8 +166,8 @@ public sealed partial class MainWindow : Window
         Save.Content = Strings.Get("Private.SaveSettings");
         ActivityTitle.Text = PreviewText("Actividad", "Activity");
         ChannelTitle.Text = PreviewText("Canal de actualizaciones", "Update channel");
-        UpdateHint.Text = PreviewText("La vista previa no busca ni instala actualizaciones.", "This preview does not check for or install updates.");
-        PreviewLabel.Text = PreviewText("Vista previa", "Preview");
+        LocalizeUpdates();
+        PreviewLabel.Text = "Companion";
         ServerField.Header = Strings.Get("Private.Server");
         LocalizeConnection();
         SystemTheme.Text = PreviewText("Sistema", "System");
@@ -185,7 +186,7 @@ public sealed partial class MainWindow : Window
         Save.IsEnabled = !readFailed && valid && !saved.Matches(Read());
         if (readFailed) { Status.Text = Strings.Get("Private.StorageError"); return; }
         Status.Text = !valid ? PreviewText("Escribe entre 1 y 240 minutos enteros.", "Enter a whole number from 1 to 240.") :
-            Save.IsEnabled ? Strings.Get("Private.Unsaved") : PreviewText("Perfil WinUI independiente.", "Independent WinUI profile.");
+            Save.IsEnabled ? Strings.Get("Private.Unsaved") : startupAvailable || checking ? "" : Strings.Get("Private.StartupError");
     }
 
     // The WinUI NumberBox template hosts the editable text in InputBox.
@@ -210,7 +211,7 @@ public sealed partial class MainWindow : Window
     {
         if (!Save.IsEnabled) return;
         var draft = Read();
-        try { profile.Save(draft); }
+        try { Persist(draft); }
         catch (Exception) { Status.Text = Strings.Get("Private.StorageError"); return; }
         saved = draft;
         ready = false;

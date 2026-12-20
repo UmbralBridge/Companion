@@ -27,7 +27,6 @@ internal static class Program
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
         if (args is ["--power-service"] or ["--stop-power"] or ["--remove-power"] or ["--pair-power"])
         {
-            if (args[0] == "--pair-power") InitializeWindowsForms();
             Environment.ExitCode = PowerService.PowerSetup.Run(args[0]);
             return;
         }
@@ -74,6 +73,12 @@ internal static class Program
             return;
         }
 
+        if (args is ["--check-private-access"])
+        {
+            Environment.ExitCode = SettingsAccess.CurrentUserCanUse(AppPaths.ConfigDirectoryPath) &&
+                SettingsAccess.IsOfThePc(AppPaths.ConfigDirectoryPath) ? 0 : 1;
+            return;
+        }
         InitializeWindowsForms();
 
         Strings.Language = PrivateAccess.PrivateForm.PreferredLanguage;
@@ -90,69 +95,16 @@ internal static class Program
             return;
         }
 
-        using var mutex = new Mutex(initiallyOwned: true, MutexName, out var isFirstInstance);
-        if (!isFirstInstance && args.Any(arg => string.Equals(arg, "--await-exit", StringComparison.OrdinalIgnoreCase)))
+        var path = Path.Combine(AppContext.BaseDirectory, "WinUI", "UmbralBridge.WinUI.exe");
+        if (!File.Exists(path))
         {
-            // Started by the app's own restart: the one before may still be saying goodbye to
-            // Music Assistant. Its place is taken when it has left, not given up.
-            isFirstInstance = WaitForTheOneBefore(mutex);
-        }
-
-        if (!isFirstInstance)
-        {
-            if (!args.Any(arg =>
-                    string.Equals(arg, "--quiet", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(arg, StartupManager.LoginArgument, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(arg, "-ToastActivated", StringComparison.OrdinalIgnoreCase)))
-            {
-                MessageBox.Show(
-                    string.Format(Localization.Strings.Get("App.AlreadyRunning"), AppIdentity.DisplayName),
-                    AppIdentity.DisplayName,
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-            }
-
+            Environment.ExitCode = 1;
+            MessageBox.Show("UmbralBridge requires the WinUI folder. Reinstall the complete package.", AppIdentity.DisplayName);
             return;
         }
-
-        using var exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
-        var exitRegistration = ThreadPool.RegisterWaitForSingleObject(
-            exitEvent,
-            (_, _) =>
-            {
-                AppRestart.Pending = true;
-                Application.Exit();
-            },
-            state: null,
-            Timeout.InfiniteTimeSpan,
-            executeOnlyOnce: false);
-
-        // Private credentials and pairing are scoped to the Windows account.
-        if (!SettingsAccess.CurrentUserCanUse(AppPaths.ConfigDirectoryPath))
-        {
-            TellOnceAboutLimitedAccess();
-            exitRegistration.Unregister(null);
-            return;
-        }
-
-        if (!SettingsAccess.IsOfThePc(AppPaths.ConfigDirectoryPath))
-        {
-            exitRegistration.Unregister(null);
-            if (!args.Contains("--quiet", StringComparer.OrdinalIgnoreCase))
-                MessageBox.Show(string.Format(Strings.Get("Access.FolderNotOfThePc"), AppPaths.ConfigDirectoryPath),
-                    AppIdentity.DisplayName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-        try
-        {
-            Application.Run(new PrivateAccess.PrivateForm(
-                args.Contains(StartupManager.LoginArgument, StringComparer.OrdinalIgnoreCase),
-                args.Contains("--open-window", StringComparer.OrdinalIgnoreCase)));
-        }
-        finally
-        {
-            exitRegistration.Unregister(null);
-        }
+        var start = new System.Diagnostics.ProcessStartInfo(path) { WorkingDirectory = Path.GetDirectoryName(path)! };
+        foreach (var arg in args) start.ArgumentList.Add(arg);
+        System.Diagnostics.Process.Start(start)?.Dispose();
     }
 
     internal static bool IsPrivateLaunch(string[] args) => args.All(arg =>

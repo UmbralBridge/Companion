@@ -1,7 +1,7 @@
 <Window x:Class="UmbralBridge.WinUI.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="UmbralBridge · Vista previa">
+    Title="UmbralBridge">
   <Grid x:Name="Root" RowDefinitions="Auto,*" Background="{ThemeResource RailBrush}">
     <Grid.Resources>
       <ResourceDictionary>
@@ -46,7 +46,7 @@
         <TextBlock FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center">
           <Run Text="Umbral" Foreground="{ThemeResource BrandBrush}"/><Run Text="Bridge" Foreground="{ThemeResource EndBrush}"/>
         </TextBlock>
-        <TextBlock Text="Vista previa" x:Name="PreviewLabel" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <TextBlock Text="Companion" x:Name="PreviewLabel" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
       </StackPanel>
     </Grid>
     <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" ExpandedModeThresholdWidth="760"
@@ -63,7 +63,7 @@
         <StackPanel Padding="26,18,26,8" Spacing="12">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock x:Name="Heading" Text="Preferencias" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
-            <Button Grid.Column="1" x:Name="Appearance" AutomationProperties.Name="Tema de la vista previa">
+            <Button Grid.Column="1" x:Name="Appearance" AutomationProperties.Name="Tema">
               <Button.Flyout>
                 <MenuFlyout>
                   <MenuFlyoutItem Text="Sistema" x:Name="SystemTheme" Tag="Default" Click="SetTheme"/>
@@ -131,6 +131,10 @@
             </Button>
           </StackPanel>
           <StackPanel x:Name="Connection" Visibility="Collapsed" Spacing="12">
+            <ComboBox x:Name="ProfileChoice" SelectionChanged="SelectProfile" Header="Perfil" HorizontalAlignment="Stretch">
+              <x:String>Companion</x:String>
+              <x:String>WinUI 3 · Beta 3</x:String>
+            </ComboBox>
             <InfoBar x:Name="ConnectionNotice" IsOpen="True" IsClosable="False" />
             <StackPanel Style="{StaticResource PanelStyle}" Padding="16" Spacing="14">
               <TextBox x:Name="ServerField" PlaceholderText="https://homeassistant.local:8123"
@@ -154,7 +158,10 @@
                           AutomationProperties.Name="Incluir versiones preliminares" Toggled="Changed"/>
           </Grid>
         </StackPanel>
-            <TextBlock Text="La vista previa no busca ni instala actualizaciones." x:Name="UpdateHint" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Installed" TextWrapping="Wrap"/>
+            <Button x:Name="CheckUpdate" Click="CheckForUpdate"/>
+            <TextBlock x:Name="UpdateHint" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <HyperlinkButton x:Name="Notes" NavigateUri="https://github.com/UmbralBridge/Companion/releases"/>
           </StackPanel>
         </StackPanel>
         </ScrollViewer>

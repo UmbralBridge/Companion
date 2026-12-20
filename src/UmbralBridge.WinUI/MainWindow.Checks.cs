@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using UmbralBridge.Companion.PrivateAccess;
+using UmbralBridge.Companion.Runtime;
+using Microsoft.Win32;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -38,6 +41,36 @@ public sealed partial class MainWindow
                 if (!condition) throw new InvalidOperationException(step);
             }
             Require(!Save.IsEnabled && Minutes.Value == 5, "Initial state");
+            Require(VersionText.Length > 0 && Installed.Text.Contains(VersionText), "Installed version");
+            Require(AppUpdateService.ReadSigningKey().Length > 40, "Embedded updater key");
+            string isolated = CredentialRoot + @"Checks\" + Guid.NewGuid().ToString("N");
+            try
+            {
+                var original = new PrivateProfile(isolated);
+                const string server = "https://example.invalid";
+                var secret = new string('a', 64);
+                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(isolated))
+                    key.SetValue("Remember", 0);
+                original.SaveConnection(server, secret);
+                if (!original.Remember) throw new InvalidOperationException("Remembered pairing was not restored.");
+                original.SavePreferences(32, false, true);
+                original.IncludeBetas = true;
+                var slotsBefore = PrivateRules.Default.Slots;
+                slotsBefore[1] = new LocalRule(RuleKind.Media, "test", "Movie");
+                original.SaveRules(new PrivateRules(false, true, slotsBefore));
+                var imported = ImportProfile(original, "es", false);
+                var migrated = new PreviewProfile(Path.Combine(folder, "migration"));
+                migrated.Save(imported);
+                Require(migrated.Load().Matches(imported) && imported.Minutes == 32 && !imported.Music &&
+                    imported.Audio && imported.Betas && !imported.Startup && !imported.Rules.SendWindow &&
+                    imported.Rules.Slots[1] == slotsBefore[1] && original.TokenFor(server) == secret, "Profile migration");
+            }
+            finally { Registry.CurrentUser.DeleteSubKey(isolated, false); }
+            StartDesktop(true, false);
+            Require(tray?.Visible == true && !AppWindow.IsVisible, "Tray at login");
+            ShowWindow();
+            Require(AppWindow.IsVisible, "Restore from tray");
+            Console.WriteLine("Migration, protected credential, tray, version and signing key passed.");
             Minutes.Value = 1;
             Require(!Minus.IsEnabled && Plus.IsEnabled && Save.IsEnabled, "Minimum");
             Minutes.Value = 240;
@@ -64,6 +97,8 @@ public sealed partial class MainWindow
 #endif
             Nav.SelectedItem = Nav.MenuItems[2];
             Require(Updates.Visibility == Visibility.Visible, "Updates");
+            await Task.Delay(400);
+            await CaptureAsync(Root, Path.Combine(folder, "WinUI-Updates.png"), Root.XamlRoot.RasterizationScale * 96);
             Nav.SelectedItem = Nav.MenuItems[1];
             Require(Preferences.Visibility == Visibility.Visible, "Preferences");
             Audio.IsOn = true;
@@ -100,7 +135,7 @@ public sealed partial class MainWindow
             }
             Root.RequestedTheme = ElementTheme.Dark;
             ThemeLabel.Text = "Oscuro";
-            var original = AppWindow.Size;
+            var originalSize = AppWindow.Size;
             Nav.IsPaneOpen = false;
             await Snapshot("Collapsed");
             Require(!Nav.IsPaneOpen, "Collapse navigation");
@@ -118,7 +153,7 @@ public sealed partial class MainWindow
             Require(saveTop >= DragArea.ActualHeight && saveTop + Save.ActualHeight <= Root.ActualHeight,
                 "Save unreachable in compact window");
             Scroll.ChangeView(null, 0, null, true);
-            AppWindow.Resize(original);
+            AppWindow.Resize(originalSize);
             await Task.Delay(400);
             Nav.IsPaneOpen = true;
             await Snapshot("Restored");

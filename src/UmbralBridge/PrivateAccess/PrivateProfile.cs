@@ -189,6 +189,14 @@ internal sealed class PrivateProfile
     {
         var endpoint = PrivateClient.Endpoint(server);
         if (!PrivateClient.IsHex(token, 64)) throw new ArgumentException(nameof(token));
+#if WINUI_CLIENT
+        // A newly remembered pairing supersedes an old "do not remember" choice.
+        if (!HasCredential && !Remember)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(_path, writable: true);
+            key?.DeleteValue("Remember", throwOnMissingValue: false);
+        }
+#endif
         var clear = Encoding.UTF8.GetBytes(token);
         try
         {

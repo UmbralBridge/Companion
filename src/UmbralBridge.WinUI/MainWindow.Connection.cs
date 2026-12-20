@@ -7,8 +7,8 @@ namespace UmbralBridge.WinUI;
 
 public sealed partial class MainWindow
 {
-    private const string CredentialRoot = @"Software\UmbralBridge\WinUI3\";
-    private readonly PrivateProfile credentials;
+    internal const string CredentialRoot = @"Software\UmbralBridge\WinUI3\";
+    private PrivateProfile credentials = null!;
     private CancellationTokenSource? session;
     private PrivateClient? client;
     private bool paired, credentialError, closed;
@@ -17,7 +17,7 @@ public sealed partial class MainWindow
     private void LocalizeConnection()
     {
         PairingCode.Header = Get("Private.Code");
-        RememberDevice.Content = PreviewText("Recordar esta vinculación en WinUI", "Remember this pairing in WinUI");
+        RememberDevice.Content = PreviewText("Recordar y reconectar al iniciar", "Remember and reconnect at startup");
         SharingHint.Text = Get("Private.Hint") + " " + PreviewText(
             "Usa solo un servidor de confianza. Puede controlar la reproducción y bloquear el PC. Revisa Privacidad antes de conectar.",
             "Only connect to a trusted server. It can control playback and lock this PC. Review privacy before connecting.");
@@ -46,6 +46,7 @@ public sealed partial class MainWindow
     {
         bool busy = session != null;
         if (readFailed) statusKey = "Private.StorageError";
+        ProfileChoice.IsEnabled = !busy && !updating;
         ServerField.IsReadOnly = busy || paired;
         PairingCode.Visibility = RememberDevice.Visibility =
             busy || paired || credentialError ? Visibility.Collapsed : Visibility.Visible;
@@ -62,8 +63,8 @@ public sealed partial class MainWindow
         };
         ConnectionNotice.Message = busy ? Get("Private.PermissionsHint") : paired ? Get("Private.Saved") : "";
         ConnectionState.Text = busy ? "" : PreviewText(
-            "La conexión se inicia manualmente y termina al cerrar esta ventana.",
-            "Connect manually. Closing this window ends the session.");
+            "Cerrar la ventana mantiene la sesión en la bandeja. Usa Salir para finalizarla.",
+            "Closing hides the window. Use Exit in the tray to end the session.");
     }
 
     private void StopSession()

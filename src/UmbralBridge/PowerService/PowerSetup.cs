@@ -15,11 +15,20 @@ internal static class PowerSetup
     private const string KeyPath = @"SOFTWARE\" + Name;
     private const string ValueName = "Connection";
 
+    internal static string ServicePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+        "UmbralBridge", "UmbralBridge.exe");
+    internal static string PairingPath => Path.Combine(Path.GetDirectoryName(ServicePath)!, "WinUI", "UmbralBridge.WinUI.exe");
+
+    internal static bool TrustedInstallation() =>
+        new[] { ServicePath, PairingPath, Path.GetDirectoryName(ServicePath)!, Path.GetDirectoryName(PairingPath)! }
+            .All(path => !File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint));
+
     internal static int Run(string command)
     {
         try
         {
             using var identity = WindowsIdentity.GetCurrent();
+#if !WINUI_CLIENT
             if (command == "--power-service")
             {
                 if (Environment.UserInteractive || identity.User?.IsWellKnown(WellKnownSidType.LocalServiceSid) != true)
@@ -29,6 +38,7 @@ internal static class PowerSetup
                 return 0;
             }
 
+#endif
             if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return 1;
             using var existing = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + Name);
             if (command is "--remove-power" or "--stop-power")
@@ -45,17 +55,18 @@ internal static class PowerSetup
                 return 0;
             }
 
-            var expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "UmbralBridge", "UmbralBridge.exe");
             if (command != "--pair-power" || !Environment.UserInteractive ||
-                !string.Equals(expected, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) ||
-                File.GetAttributes(Path.GetDirectoryName(expected)!).HasFlag(FileAttributes.ReparsePoint) ||
-                File.GetAttributes(expected).HasFlag(FileAttributes.ReparsePoint)) return 1;
-            using var dialog = new PowerPairForm(existing != null);
-            return dialog.ShowDialog() == DialogResult.OK ? 0 : 3;
+                !string.Equals(ServicePath, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) ||
+                !TrustedInstallation()) return 1;
+            using var pairing = Process.Start(new ProcessStartInfo(PairingPath, "--pair-power")
+                { WorkingDirectory = Path.GetDirectoryName(PairingPath)!, UseShellExecute = false });
+            if (pairing == null) return 1;
+            pairing.WaitForExit();
+            return pairing.ExitCode;
         }
         catch (Exception) { return 1; }
     }
+
 
     private static void Sc(params string[] arguments)
     {
@@ -99,7 +110,7 @@ internal static class PowerSetup
         var blob = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(new[] { server, credential }),
             null, DataProtectionScope.LocalMachine);
         if (!replace)
-            Sc("create", Name, "binPath=", $"\"{Environment.ProcessPath}\" --power-service",
+            Sc("create", Name, "binPath=", $"\"{ServicePath}\" --power-service",
                 "obj=", @"NT AUTHORITY\LocalService", "start=", "auto", "DisplayName=", "UmbralBridge · Power");
         byte[]? previous = null;
         bool wrote = false;

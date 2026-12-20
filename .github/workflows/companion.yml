@@ -7,6 +7,7 @@ on:
       - "v*"
     paths:
       - "src/UmbralBridge/**"
+      - "src/UmbralBridge.WinUI/**"
       - "tests/**"
       - "tools/ForkSigner/**"
       - "global.json"
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - "src/UmbralBridge/**"
+      - "src/UmbralBridge.WinUI/**"
       - "tests/**"
       - "tools/ForkSigner/**"
       - "global.json"
@@ -140,7 +142,7 @@ jobs:
           -p:PublishSingleFile=true
           -o $env:PUBLISH_DIR
 
-      - name: Package the WinUI 3 client alongside the tray client
+      - name: Package the WinUI 3 desktop and tray client
         run: |
           dotnet restore src/UmbralBridge.WinUI --locked-mode -r win-x64 -p:SelfContained=true
           if ($LASTEXITCODE) { throw "WinUI restore failed" }

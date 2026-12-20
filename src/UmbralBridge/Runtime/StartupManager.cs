@@ -41,12 +41,16 @@ internal static class StartupManager
 
     private static string BuildRunValue()
     {
+#if WINUI_CLIENT
+        var executablePath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "UmbralBridge.exe"));
+#else
         var executablePath = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(executablePath))
         {
             executablePath = Application.ExecutablePath;
         }
 
+#endif
         return $"\"{executablePath}\"";
     }
 }

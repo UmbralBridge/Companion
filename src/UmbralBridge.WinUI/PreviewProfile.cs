@@ -36,6 +36,8 @@ internal sealed class PreviewProfile(string directory)
     private static readonly byte[] Entropy = "UmbralBridge/WinUI/preview/v1"u8.ToArray();
     private readonly string file = Path.Combine(directory, "preferences.v1.dat");
 
+    internal bool Exists => File.Exists(file);
+
     internal PreviewSettings Load()
     {
         byte[] blob;

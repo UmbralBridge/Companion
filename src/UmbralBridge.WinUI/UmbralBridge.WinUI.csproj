@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>1.0.0-beta.3</Version>
+    <Version>1.0.0-beta.4</Version>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
@@ -9,6 +9,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DisableTransitiveFrameworkReferences>true</DisableTransitiveFrameworkReferences>
+    <DefineConstants>$(DefineConstants);WINUI_CLIENT</DefineConstants>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
@@ -18,12 +19,17 @@
     <ApplicationIcon>../UmbralBridge/Assets/umbralbridge.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../UmbralBridge/Runtime/AppIdentity.cs;../UmbralBridge/Runtime/AppUpdateService.cs;../UmbralBridge/Runtime/UpdateProxy.cs;../UmbralBridge/Runtime/StartupManager.cs;../UmbralBridge/Security/InstallerIdentity.cs;../UmbralBridge/Security/ForkRelease.cs;../UmbralBridge/PrivateAccess/PrivateUpdate.cs" Link="Shared/%(Filename).cs" />
+    <EmbeddedResource Include="../UmbralBridge/Security/ForkPublicKey.txt" LogicalName="ForkPublicKey" />
+    <EmbeddedResource Include="../UmbralBridge/Assets/umbralbridge.ico" LogicalName="Tray.ico" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" Condition="'$(Configuration)' == 'Debug'" />
     <Compile Include="../UmbralBridge/PrivateAccess/PrivateRules.cs;../UmbralBridge/PrivateAccess/PrivateClient.cs;../UmbralBridge/PrivateAccess/PrivateProfile.cs;../UmbralBridge/PrivateAccess/PcActivity.cs;../UmbralBridge/PrivateAccess/Media*.cs;../UmbralBridge/PrivateAccess/Audio*.cs;../UmbralBridge/PrivateAccess/Video*.cs" Link="Shared/%(Filename).cs" />
     <Compile Include="../UmbralBridge/SystemStatus/MonitorPowerStateService.cs;../UmbralBridge/SystemStatus/SystemMetricsService.Desktop.cs" Link="Shared/%(Filename).cs" />
     <Compile Include="../UmbralBridge/Localization/Strings.cs" Link="Shared/Strings.cs" />
     <EmbeddedResource Include="../UmbralBridge/Localization/*.json" LogicalName="lang.%(Filename).json" />
+    <Compile Include="../UmbralBridge/PowerService/PowerSetup.cs" Link="Shared/PowerSetup.cs" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.16" />
     <PackageReference Include="NAudio" Version="3.3.0" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.9457" />

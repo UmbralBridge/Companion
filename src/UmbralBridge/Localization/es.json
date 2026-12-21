@@ -36,6 +36,8 @@
     "Private.Stop": "Desconectar",
     "Private.Sharing": "Conectado",
     "Private.Disconnected": "Desconectado",
+    "Private.SessionDisconnected": "Sesión personal desconectada",
+    "Private.SessionOptional": "El equipo físico puede seguir conectado. Comprueba su estado en «PC privados» de Home Assistant. Vincular esta sesión es opcional.",
     "Private.ConnectionTab": "Conexión",
     "Private.PreferencesTab": "Preferencias",
     "Private.UpdatesTab": "Actualizaciones",

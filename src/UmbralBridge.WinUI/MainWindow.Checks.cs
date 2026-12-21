@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
+using static UmbralBridge.Companion.Localization.Strings;
 
 namespace UmbralBridge.WinUI;
 
@@ -88,9 +89,14 @@ public sealed partial class MainWindow
             await StartSessionAsync();
             Require(statusKey == "Private.CodeRequired" && session == null, "Missing code");
             ServerField.Text = "";
+            // Keep manual screenshots reproducible across Windows display languages.
+            UmbralBridge.Companion.Localization.Strings.Language = English;
+            Localize();
             statusKey = "Private.Disconnected";
             RenderConnection();
             await Task.Delay(450);
+            Require(ConnectionNotice.Title == Get("Private.SessionDisconnected") &&
+                    ConnectionNotice.Message == Get("Private.SessionOptional"), "Personal session scope");
             await CaptureAsync(Root, Path.Combine(folder, "WinUI-Connection.png"), Root.XamlRoot.RasterizationScale * 96);
 #if DEBUG
             await CheckLoopbackAsync();

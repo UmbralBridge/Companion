@@ -1,5 +1,12 @@
 # UmbralBridge Companion
 
+## 1.0.0
+
+- The Connection page identifies the personal session and explains how to check physical PC status separately in Home Assistant.
+- Includes the Windows power service, WinUI 3 desktop client, tray controls and optional VLC adapter.
+- Install over RC.1 to retain settings and pairings. From beta.5 or earlier, download and run the installer manually. VLC grants last only for the running session.
+- Added illustrated setup guides in [English](docs/manual.md) and [Spanish](docs/manual.es.md).
+
 ## 1.0.0-rc.1
 
 - Release unused VLC slots when a player exits. Keep bindings during pauses and temporary HTTP failures.

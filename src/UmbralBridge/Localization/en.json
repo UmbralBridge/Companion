@@ -36,6 +36,8 @@
     "Private.Stop": "Disconnect",
     "Private.Sharing": "Connected",
     "Private.Disconnected": "Disconnected",
+    "Private.SessionDisconnected": "Personal session disconnected",
+    "Private.SessionOptional": "The physical PC may still be connected. Check its status in Private PCs in Home Assistant. Pairing this session is optional.",
     "Private.ConnectionTab": "Connection",
     "Private.PreferencesTab": "Preferences",
     "Private.UpdatesTab": "Updates",

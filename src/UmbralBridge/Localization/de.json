@@ -161,6 +161,8 @@
     "Private.Stop": "Disconnect",
     "Private.Sharing": "Connected",
     "Private.Disconnected": "Disconnected",
+    "Private.SessionDisconnected": "Persönliche Sitzung getrennt",
+    "Private.SessionOptional": "Der PC kann weiterhin verbunden sein. Prüfe seinen Status in Home Assistant. Die Kopplung dieser Sitzung ist optional.",
     "Private.ConnectionTab": "Connection",
     "Private.PreferencesTab": "Preferences",
     "Private.UpdatesTab": "Updates",

@@ -36,6 +36,8 @@
     "Private.Stop": "Disconnect",
     "Private.Sharing": "Connected",
     "Private.Disconnected": "Disconnected",
+    "Private.SessionDisconnected": "A személyes munkamenet nincs csatlakoztatva",
+    "Private.SessionOptional": "A számítógép továbbra is csatlakozhat. Ellenőrizd az állapotát a Home Assistantban. A munkamenet párosítása opcionális.",
     "Private.ConnectionTab": "Connection",
     "Private.PreferencesTab": "Preferences",
     "Private.UpdatesTab": "Updates",

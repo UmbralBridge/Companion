@@ -137,6 +137,8 @@
     "Private.Stop": "Disconnect",
     "Private.Sharing": "Connected",
     "Private.Disconnected": "Disconnected",
+    "Private.SessionDisconnected": "Личный сеанс отключён",
+    "Private.SessionOptional": "Сам компьютер может оставаться на связи. Проверьте его состояние в Home Assistant. Привязывать этот сеанс необязательно.",
     "Private.ConnectionTab": "Connection",
     "Private.PreferencesTab": "Preferences",
     "Private.UpdatesTab": "Updates",

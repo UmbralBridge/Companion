@@ -54,14 +54,16 @@ public sealed partial class MainWindow
         ForgetButton.IsEnabled = !busy;
         ConnectButton.IsEnabled = busy ? !session!.IsCancellationRequested : !readFailed && !credentialError;
         ConnectButton.Content = Get(busy ? "Private.Stop" : "Private.Connect");
-        ConnectionNotice.Title = Get(statusKey);
+        bool disconnected = statusKey == "Private.Disconnected" && !busy;
+        ConnectionNotice.Title = Get(disconnected ? "Private.SessionDisconnected" : statusKey);
         ConnectionNotice.Severity = statusKey switch
         {
             "Private.Sharing" => InfoBarSeverity.Success,
             "Private.Disconnected" or "Private.Wait" or "Private.Forgotten" => InfoBarSeverity.Informational,
             _ => InfoBarSeverity.Warning
         };
-        ConnectionNotice.Message = busy ? Get("Private.PermissionsHint") : paired ? Get("Private.Saved") : "";
+        ConnectionNotice.Message = busy ? Get("Private.PermissionsHint") : paired ? Get("Private.Saved")
+            : disconnected ? Get("Private.SessionOptional") : "";
         ConnectionState.Text = busy ? "" : PreviewText(
             "Cerrar la ventana mantiene la sesión en la bandeja. Usa Salir para finalizarla.",
             "Closing hides the window. Use Exit in the tray to end the session.");

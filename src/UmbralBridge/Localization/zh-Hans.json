@@ -36,6 +36,8 @@
     "Private.Stop": "Disconnect",
     "Private.Sharing": "Connected",
     "Private.Disconnected": "Disconnected",
+    "Private.SessionDisconnected": "个人会话未连接",
+    "Private.SessionOptional": "电脑可能仍处于连接状态。请在 Home Assistant 中查看电脑状态。你可以选择是否配对此会话。",
     "Private.ConnectionTab": "Connection",
     "Private.PreferencesTab": "Preferences",
     "Private.UpdatesTab": "Updates",
